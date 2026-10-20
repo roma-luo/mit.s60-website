@@ -498,6 +498,178 @@
         "liminal-turntable.png"
       ],
       "link": "liminal/"
+    },
+    {
+      "id": "week5-build",
+      "label": "WEEK 05 BUILD",
+      "title": "Week 5 Weekly Build: Evaluating Liminal",
+      "section": "week 5",
+      "tags": [
+        "week5",
+        "build",
+        "liminal",
+        "evaluation",
+        "langfuse",
+        "pass@k",
+        "agents",
+        "sleep onset"
+      ],
+      "keywords": [
+        "week 5",
+        "week five",
+        "fifth week",
+        "weekly build",
+        "liminal",
+        "evaluation",
+        "evaluating",
+        "measures",
+        "scores",
+        "task suite",
+        "dive",
+        "guard",
+        "pass@k",
+        "pass^k",
+        "success",
+        "wake timing",
+        "belief accuracy",
+        "safety"
+      ],
+      "file": "content/week5/01-evaluation.md",
+      "answer": "My week five build: evaluating the Liminal agents. Three agents (silence, a rule agent, Claude Haiku 4.5) run 8 tasks with 5 trials each, 120 episodes traced in Langfuse. The rule agent wins overall, the LLM is the best guard, and neither works five nights in a row."
+    },
+    {
+      "id": "week5-langfuse",
+      "label": "WEEK 05 LANGFUSE",
+      "title": "Week 5 Langfuse: dataset, experiments and traces",
+      "section": "week 5",
+      "tags": [
+        "week5",
+        "langfuse",
+        "instrumentation",
+        "traces",
+        "code"
+      ],
+      "keywords": [
+        "week 5",
+        "week five",
+        "langfuse",
+        "dataset",
+        "experiment",
+        "experiments",
+        "trace",
+        "traces",
+        "generation",
+        "scores",
+        "instrumentation",
+        "code",
+        "run_suite",
+        "example run",
+        "liminal-eval"
+      ],
+      "file": "content/week5/02-langfuse.md",
+      "answer": "How the Liminal evaluation is instrumented in Langfuse: a dataset of 40 task and trial items, one experiment run per agent, one trace per episode with every LLM call and decision, and scores for success, wake timing and belief accuracy. Plus the code and an example run.",
+      "attachments": [
+        "langfuse_dataset.jpg",
+        "langfuse_experiments.jpg",
+        "langfuse_trace.jpg",
+        "langfuse_scores.jpg"
+      ]
+    },
+    {
+      "id": "week5-results",
+      "label": "WEEK 05 RESULTS",
+      "title": "Week 5 Results: Liminal agents compared",
+      "section": "week 5",
+      "tags": [
+        "week5",
+        "results",
+        "liminal",
+        "trace",
+        "evaluation"
+      ],
+      "keywords": [
+        "week 5",
+        "week five",
+        "results",
+        "numbers",
+        "pass@1",
+        "pass@5",
+        "pass^5",
+        "rule agent",
+        "llm agent",
+        "silence",
+        "wake timing",
+        "belief accuracy",
+        "trace",
+        "dive_alert",
+        "dive_dropout",
+        "one trace"
+      ],
+      "file": "content/week5/03-results.md",
+      "answer": "Results of the Liminal evaluation. Rule agent pass@1 0.68, LLM 0.57, silence 0.28. pass@5 flatters, pass^5 tells the truth. The LLM keeps all 15 guards asleep but wakes too early in 11 of 25 dives, and in one trace it times the wake right and still asks a sleeping person for the idea.",
+      "attachments": [
+        "w5_pass_by_task.png",
+        "w5_timing_belief.png",
+        "w5_failure_anatomy.png"
+      ]
+    },
+    {
+      "id": "week5-failure",
+      "label": "WEEK 05 FAILURE",
+      "title": "Week 5 Failure Analysis: closing the loop",
+      "section": "week 5",
+      "tags": [
+        "week5",
+        "failure analysis",
+        "closing the loop",
+        "verification",
+        "limits"
+      ],
+      "keywords": [
+        "week 5",
+        "week five",
+        "failure",
+        "failure analysis",
+        "failures",
+        "closing the loop",
+        "act then check",
+        "verified",
+        "fix",
+        "bottleneck",
+        "too late",
+        "limits",
+        "limitations"
+      ],
+      "file": "content/week5/04-failure.md",
+      "answer": "Where the Liminal agents fail in the agent and environment loop: false sleep signals, missing data, and not checking that the wake cue worked. An act, then check layer drops captures during sleep from 47 of 200 to 0, but success barely moves: the real bottleneck is waking too late.",
+      "attachments": [
+        "w5_closing_loop.png"
+      ]
+    },
+    {
+      "id": "week5-reflection",
+      "label": "WEEK 05 REFLECTION",
+      "title": "Week 5 Reflection: Evaluating Liminal",
+      "section": "week 5",
+      "tags": [
+        "week5",
+        "reflection",
+        "lessons",
+        "ai disclosure"
+      ],
+      "keywords": [
+        "week 5",
+        "week five",
+        "reflection",
+        "what i learned",
+        "demo",
+        "improve",
+        "next step",
+        "ai use",
+        "disclosure"
+      ],
+      "file": "content/week5/05-reflection.md",
+      "answer": "My reflection on evaluating Liminal. The agent can send the wake cue at the right moment and the chime still fails to wake the person; it never checks. It must doubt not only the headband but the effect of its own actions. Next: check every action, then rerun the suite."
     }
   ]
 }
