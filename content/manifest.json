@@ -237,6 +237,85 @@
       "answer": "The compliance report for the week one agent: each assignment requirement mapped to the module that satisfies it, from observations and actions to stopping conditions, the local model, and the hand-written loop. It ends with the outstanding items before submission."
     },
     {
+      "id": "week12-wearable-agent",
+      "label": "WEEK 12 WEARABLE AGENT",
+      "title": "Week 12 Wearable Agent: Kairos with Aria glasses",
+      "section": "week 12",
+      "tags": [
+        "week12",
+        "wearable agent",
+        "kairos",
+        "aria glasses",
+        "gaze",
+        "attention",
+        "interruptions",
+        "perception-action loop"
+      ],
+      "keywords": [
+        "week 12",
+        "week twelve",
+        "twelfth week",
+        "wearable agent",
+        "wearable",
+        "smart glasses",
+        "project aria",
+        "aria gen 1",
+        "eye tracking",
+        "gaze",
+        "kairos",
+        "capsule",
+        "director",
+        "perception action loop",
+        "architecture",
+        "sensors",
+        "privacy",
+        "limitation"
+      ],
+      "file": "content/week12/01-wearable-agent.md",
+      "answer": "My week twelve build, option 2, a wearable agent. Kairos holds what my background AI agents report and opens a small panel only at a pause in my work. This week Aria Gen 1 glasses were added as a sensor, so that where I look, on the screen or away from it, changes what the agent does. The glasses only sense. The feedback is on the Mac screen, which is a stated limitation.",
+      "attachments": [
+        "week12-perception-action-loop.png",
+        "week12-agent-architecture.png"
+      ]
+    },
+    {
+      "id": "week12-test",
+      "label": "WEEK 12 TEST",
+      "title": "Week 12 Test: one work session with the glasses",
+      "section": "week 12",
+      "tags": [
+        "week12",
+        "test",
+        "results",
+        "failure",
+        "gaze",
+        "latency",
+        "setup",
+        "ai disclosure"
+      ],
+      "keywords": [
+        "week 12",
+        "week twelve",
+        "test",
+        "scenario",
+        "results",
+        "success criterion",
+        "latency",
+        "unnecessary interruptions",
+        "failure",
+        "limitation",
+        "sensing",
+        "gaze zone",
+        "not looked at",
+        "setup",
+        "code",
+        "ai disclosure",
+        "claude code"
+      ],
+      "file": "content/week12/02-test-and-results.md",
+      "answer": "The week twelve test. I worked for eleven minutes with the glasses on while agents reported twice. No routine result opened the panel, no panel opened while I was typing, and all four questions and plans were dealt with. The failure is in sensing. The glasses could not tell that I looked at the panel, so three panels were put away as not looked at and one agent waited 128 seconds."
+    },
+    {
       "id": "week2-calendar",
       "label": "WEEK 02 BUILD",
       "title": "Week 2 Weekly Build: Calendar++",
