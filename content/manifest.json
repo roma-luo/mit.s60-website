@@ -52,6 +52,114 @@
       "answer": "My AI use disclosure. I used an AI assistant to guide the coding of the agent and this site, under my direction. All code was reviewed and tested locally by me, and I can explain every component of the submission."
     },
     {
+      "id": "final-presentation-video",
+      "label": "KAIROS 30S TRAILER",
+      "title": "Kairos: 30-Second Demo Trailer",
+      "section": "final presentation",
+      "tags": [
+        "final presentation",
+        "video",
+        "trailer",
+        "demo",
+        "kairos",
+        "blender"
+      ],
+      "keywords": [
+        "final presentation",
+        "final project",
+        "trailer",
+        "video",
+        "30s video",
+        "demo",
+        "kairos",
+        "blender"
+      ],
+      "file": "content/final-presentation/01-demo-video.md",
+      "answer": "A 30-second demo trailer of Kairos, created and rendered in Blender with Blender MCP modeling assistance, showing how Kairos holds background coding agent notifications until a natural pause in your work.",
+      "attachments": [
+        "kairos-trailer.mp4"
+      ]
+    },
+    {
+      "id": "final-presentation-slides-1",
+      "label": "PRESENTATION SLIDES (1-9)",
+      "title": "Final Presentation Slides (Part 1: Problem, Related Work & How Kairos Works)",
+      "section": "final presentation",
+      "tags": [
+        "final presentation",
+        "slides",
+        "deck",
+        "kairos",
+        "problem",
+        "related work",
+        "system"
+      ],
+      "keywords": [
+        "presentation",
+        "slides",
+        "deck",
+        "kairos",
+        "attention agent",
+        "problem",
+        "related work",
+        "how it works",
+        "evaluation"
+      ],
+      "file": "content/final-presentation/02-slides-part1.md",
+      "answer": "Slides 1 through 9 of my MAS.S60 final presentation on Kairos: cover, the shift to running parallel AI agents, interruption cost, related work positioning, the read-only capsule solution, how the Director decides, and the E1 evaluation setup and timeline.",
+      "attachments": [
+        "slide-01.jpg",
+        "slide-02.jpg",
+        "slide-03.jpg",
+        "slide-04.jpg",
+        "slide-05.jpg",
+        "slide-06.jpg",
+        "slide-07.jpg",
+        "slide-08.jpg",
+        "slide-09.jpg"
+      ]
+    },
+    {
+      "id": "final-presentation-slides-2",
+      "label": "PRESENTATION SLIDES (10-18)",
+      "title": "Final Presentation Slides (Part 2: Results, Failure Analysis, Design & Future Work)",
+      "section": "final presentation",
+      "tags": [
+        "final presentation",
+        "slides",
+        "deck",
+        "results",
+        "failure analysis",
+        "meditation",
+        "future work"
+      ],
+      "keywords": [
+        "presentation",
+        "slides",
+        "deck",
+        "results",
+        "failure analysis",
+        "report",
+        "meditation",
+        "limits",
+        "future work",
+        "kairos"
+      ],
+      "file": "content/final-presentation/03-slides-part2.md",
+      "answer": "Slides 10 through 18 of my MAS.S60 final presentation on Kairos: E1 results summary, failure analysis on misfiled failures, the daily report and meditation space, attention-curve next steps, limitations, and future direction.",
+      "attachments": [
+        "slide-10.jpg",
+        "slide-11.jpg",
+        "slide-12.jpg",
+        "slide-13.jpg",
+        "slide-14.jpg",
+        "slide-15.jpg",
+        "slide-16.jpg",
+        "slide-17.jpg",
+        "slide-18.jpg"
+      ]
+    },
+    {
       "id": "fp-1",
       "label": "FINAL IDEA 01",
       "title": "Idea 1: Hippocampus+",
@@ -155,6 +263,115 @@
       ]
     },
     {
+      "id": "final-report-main",
+      "label": "FINAL REPORT (PP. 1-8)",
+      "title": "Final Report: Kairos — Content-Aware Delivery of Background Agent Outputs (Pages 1–8)",
+      "section": "final report",
+      "tags": [
+        "final report",
+        "kairos",
+        "attention",
+        "interruptions",
+        "director",
+        "e1",
+        "e2",
+        "neurips",
+        "capsule"
+      ],
+      "keywords": [
+        "final report",
+        "final project",
+        "kairos",
+        "director",
+        "capsule",
+        "attention record",
+        "e1",
+        "e2",
+        "usage log",
+        "evaluation",
+        "paper",
+        "pdf",
+        "neurips",
+        "slides",
+        "trailer"
+      ],
+      "file": "content/final-report/01-kairos-final-report.md",
+      "answer": "My MAS.S60 final report on Kairos, a read-only floating macOS capsule that places an LLM agent, the Director, between parallel coding agents and the person. In E1, reading content removed all routine cards with zero cards during work at the cost of longer waits; in E2, adding a 30-minute attention record produced zero interruptions across 124 second looks.",
+      "attachments": [
+        "page-01.png",
+        "page-02.png",
+        "page-03.png",
+        "page-04.png",
+        "page-05.png",
+        "page-06.png",
+        "page-07.png",
+        "page-08.png"
+      ]
+    },
+    {
+      "id": "final-report-appendix",
+      "label": "FINAL REPORT APPENDIX (PP. 9-15)",
+      "title": "Final Report References & Appendices A–D (Pages 9–15)",
+      "section": "final report",
+      "tags": [
+        "final report",
+        "appendix",
+        "references",
+        "ai disclosure",
+        "prompts",
+        "turns",
+        "e2"
+      ],
+      "keywords": [
+        "appendix",
+        "references",
+        "ai use disclosure",
+        "director prompt",
+        "turns",
+        "e1 turns",
+        "e2 turns",
+        "figure e2",
+        "bibliography"
+      ],
+      "file": "content/final-report/02-references-and-appendix.md",
+      "answer": "References and Appendices A through D of the Kairos final report: all nine cited papers, the complete AI use disclosure table, the SHA-256 verified E1 and E2 Director prompts, all 42 synthetic evaluation turns, and the E2 Layer A decision figure.",
+      "attachments": [
+        "page-09.png",
+        "page-10.png",
+        "page-11.png",
+        "page-12.png",
+        "page-13.png",
+        "page-14.png",
+        "page-15.png"
+      ]
+    },
+    {
+      "id": "final-report-video",
+      "label": "DEMO VIDEO (30S)",
+      "title": "Kairos 30-Second Demo Trailer",
+      "section": "final report",
+      "tags": [
+        "final report",
+        "video",
+        "trailer",
+        "demo",
+        "kairos"
+      ],
+      "keywords": [
+        "final report",
+        "trailer",
+        "video",
+        "demo",
+        "30s video",
+        "kairos"
+      ],
+      "file": "content/final-report/03-demo-video.md",
+      "answer": "The 30-second Kairos demo trailer, playable directly on the canvas alongside the final report.",
+      "attachments": [
+        "../final-presentation/kairos-trailer.mp4"
+      ]
+    },
+    {
       "id": "self",
       "label": "SELF",
       "title": "Who I am: Roma Luo",
@@ -237,6 +454,139 @@
       "answer": "The compliance report for the week one agent: each assignment requirement mapped to the module that satisfies it, from observations and actions to stopping conditions, the local model, and the hand-written loop. It ends with the outstanding items before submission."
     },
     {
+      "id": "week11-environment",
+      "label": "WEEK 11 ENVIRONMENT",
+      "title": "Week 11 Agentic RL: teaching an agent when not to interrupt",
+      "section": "week 11",
+      "tags": [
+        "week11",
+        "reinforcement learning",
+        "rl",
+        "ppo",
+        "attention",
+        "interruptions",
+        "notifications",
+        "simulated user",
+        "reward design"
+      ],
+      "keywords": [
+        "week 11",
+        "week eleven",
+        "eleventh week",
+        "agentic rl",
+        "reinforcement learning",
+        "ppo",
+        "reward function",
+        "reward design",
+        "reward hacking",
+        "simulated user",
+        "simulated writer",
+        "attention",
+        "focus",
+        "flow",
+        "interruptions",
+        "notifications",
+        "digest",
+        "hold",
+        "urgent",
+        "kairos",
+        "director"
+      ],
+      "file": "content/week11/01-environment-and-reward.md",
+      "answer": "My week eleven build. I used reinforcement learning to train an agent that decides when a writer should see messages from three background AI agents: now, at the writer's next natural pause, in an end-of-session digest, or never. The goal is to protect the writer's focus while still getting time-critical information to them before it goes stale. The writer is a simulated person whose hidden focus drops when interrupted mid-sentence.",
+      "attachments": [
+        "week11-architecture.png"
+      ]
+    },
+    {
+      "id": "week11-evaluation",
+      "label": "WEEK 11 TRAINING AND EVALUATION",
+      "title": "Week 11 Training and evaluation: PPO against a simulated writer",
+      "section": "week 11",
+      "tags": [
+        "week11",
+        "ppo",
+        "training",
+        "evaluation",
+        "wandb",
+        "baseline",
+        "llm judge",
+        "proxy reward",
+        "results",
+        "failure"
+      ],
+      "keywords": [
+        "week 11",
+        "week eleven",
+        "training",
+        "ppo",
+        "actor critic",
+        "gae",
+        "entropy",
+        "weights and biases",
+        "wandb",
+        "w&b",
+        "evaluation",
+        "test set",
+        "baseline",
+        "untrained",
+        "rule",
+        "results",
+        "llm judge",
+        "sonnet",
+        "proxy reward",
+        "reward hacking",
+        "digest clutter",
+        "failure",
+        "learned behavior",
+        "example run"
+      ],
+      "file": "content/week11/02-training-and-evaluation.md",
+      "answer": "How the week 11 agent was trained and how it did. A small PPO policy, trained on 102,400 simulated writing sessions per run, reached 22.02 reward on 1000 held-out sessions against 17.22 before training, and delivered 99.7% of urgent messages on time instead of 51%. It learned the same urgency structure as a hand-written rule and beat it by a small but consistent margin. A blind LLM judge still preferred the rule in 12 of 19 sessions, mostly because the trained agent almost never drops anything and fills the digest with low-value messages the reward barely penalizes.",
+      "attachments": [
+        "week11-wandb_training_curves.png",
+        "week11-comparison.png",
+        "week11-timeline_trained.png",
+        "week11-timeline_rule.png",
+        "week11-example-run.txt"
+      ]
+    },
+    {
+      "id": "week11-reflection",
+      "label": "WEEK 11 REFLECTION",
+      "title": "Week 11 Reflection: the reward is the design",
+      "section": "week 11",
+      "tags": [
+        "week11",
+        "reflection",
+        "lessons",
+        "limitations",
+        "reward design",
+        "proxy reward",
+        "ai disclosure"
+      ],
+      "keywords": [
+        "week 11",
+        "week eleven",
+        "reflection",
+        "lessons learned",
+        "what i learned",
+        "limitations",
+        "future work",
+        "improvements",
+        "reward design",
+        "proxy",
+        "goodhart",
+        "simulator",
+        "llm judge",
+        "ai use",
+        "disclosure",
+        "claude"
+      ],
+      "file": "content/week11/03-reflection.md",
+      "answer": "What I learned from training an interruption-timing agent with RL. Testing the reward found a real flaw before training did, a four-line rule was almost as good as RL in this environment, and an independent judge disagreed with the reward on digest clutter. Also the limitations, what I would improve, and how I used AI this week."
+    },
+    {
       "id": "week12-wearable-agent",
       "label": "WEEK 12 WEARABLE AGENT",
       "title": "Week 12 Wearable Agent: Kairos with Aria glasses",
@@ -314,6 +664,45 @@
       ],
       "file": "content/week12/02-test-and-results.md",
       "answer": "The week twelve test. I worked for eleven minutes with the glasses on while agents reported twice. No routine result opened the panel, no panel opened while I was typing, and all four questions and plans were dealt with. The failure is in sensing. The glasses could not tell that I looked at the panel, so three panels were put away as not looked at and one agent waited 128 seconds."
+    },
+    {
+      "id": "week12-reflection",
+      "label": "WEEK 12 REFLECTION",
+      "title": "Week 12 Design and reflection: timing, the wrong camera, and calibration",
+      "section": "week 12",
+      "tags": [
+        "week12",
+        "reflection",
+        "design considerations",
+        "mixed-initiative",
+        "timing",
+        "intervention",
+        "privacy",
+        "calibration"
+      ],
+      "keywords": [
+        "week 12",
+        "week twelve",
+        "reflection",
+        "what i learned",
+        "lessons",
+        "design considerations",
+        "reactive",
+        "proactive",
+        "mixed initiative",
+        "timing",
+        "intervention",
+        "privacy",
+        "camera",
+        "inward camera",
+        "eye camera",
+        "calibration",
+        "improve",
+        "next step",
+        "video"
+      ],
+      "file": "content/week12/03-design-and-reflection.md",
+      "answer": "My design choices and reflection for week twelve. Kairos is for people who multitask across AI agents, and it supports attention. It is mixed-initiative. Timing and intervention matter most. I think the outward-facing camera is the wrong choice, and what I learned is that the glasses cannot tell a look at the panel from a look elsewhere on the screen without a lot of calibration. Next time I would build the wearable myself."
     },
     {
       "id": "week2-calendar",
@@ -749,6 +1138,123 @@
       ],
       "file": "content/week5/05-reflection.md",
       "answer": "My reflection on evaluating Liminal. The agent can send the wake cue at the right moment and the chime still fails to wake the person; it never checks. It must doubt not only the headband but the effect of its own actions. Next: check every action, then rerun the suite."
+    },
+    {
+      "id": "week6-build",
+      "label": "WEEK 06 BUILD",
+      "title": "Week 6 Weekly Build: a Pocket 4 that remembers where I left things",
+      "section": "week 6",
+      "tags": [
+        "week6",
+        "build",
+        "pocket 4",
+        "dji",
+        "camera",
+        "gimbal",
+        "mcp",
+        "memory",
+        "embodied agent",
+        "device"
+      ],
+      "keywords": [
+        "week 6",
+        "week six",
+        "sixth week",
+        "weekly build",
+        "pocket 4",
+        "osmo pocket",
+        "dji",
+        "camera",
+        "gimbal",
+        "webcam",
+        "uvc",
+        "bluetooth",
+        "ble",
+        "mcp",
+        "mcp server",
+        "tools",
+        "pocket buddy",
+        "memory",
+        "where are my keys",
+        "find things",
+        "airpods",
+        "keys",
+        "device",
+        "physical device",
+        "guard rails"
+      ],
+      "file": "content/week6/01-pocket-agent.md",
+      "answer": "My week six build. My DJI Osmo Pocket 4 became an agent that finds the things I forget on my desk. It is exposed as an MCP server: it looks through the camera, turns the gimbal, zooms, takes a photo, and keeps a memory of where every object was last seen. I ask \"where are my keys?\" and it looks for them.",
+      "attachments": [
+        "pocket-buddy-demo.mp4",
+        "pocket4-desk.mp4",
+        "pocket4-architecture.png"
+      ]
+    },
+    {
+      "id": "week6-eval",
+      "label": "WEEK 06 EVALUATION",
+      "title": "Week 6 Evaluation: finding an AirPods case",
+      "section": "week 6",
+      "tags": [
+        "week6",
+        "evaluation",
+        "results",
+        "failure",
+        "memory",
+        "pocket 4"
+      ],
+      "keywords": [
+        "week 6",
+        "week six",
+        "evaluation",
+        "results",
+        "tasks",
+        "t1",
+        "t2",
+        "t3",
+        "airpods",
+        "airpods case",
+        "earbuds case",
+        "success",
+        "failure",
+        "failure analysis",
+        "memory search",
+        "naming",
+        "last seen",
+        "scores",
+        "runs"
+      ],
+      "file": "content/week6/02-evaluation.md",
+      "answer": "How the Pocket 4 agent did on three live tasks with an AirPods case. In view: 3 of 3. Beside the desk, out of view: 2 of 3. Taken away by hand: 0 of 3, because the vision model called the case \"earbuds case\" that day and \"airpods case\" the day before, so the memory search only found yesterday's sighting."
+    },
+    {
+      "id": "week6-reflection",
+      "label": "WEEK 06 REFLECTION",
+      "title": "Week 6 Reflection: a camera with a memory",
+      "section": "week 6",
+      "tags": [
+        "week6",
+        "reflection",
+        "lessons",
+        "ai disclosure"
+      ],
+      "keywords": [
+        "week 6",
+        "week six",
+        "reflection",
+        "what i learned",
+        "improve",
+        "next step",
+        "embodied",
+        "guard rails",
+        "boundary",
+        "memory",
+        "ai use",
+        "disclosure"
+      ],
+      "file": "content/week6/03-reflection.md",
+      "answer": "My reflection on the Pocket 4 agent. The camera simply ignored the Bluetooth commands the community had documented. Letting an agent operate a real device felt like my camera gained embodied intelligence. What a person should control is the boundary of the agent's actions. Next: a real memory, so it learns the logic behind where I put things."
     }
   ]
 }

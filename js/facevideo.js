@@ -44,12 +44,21 @@ const FaceVideo = (() => {
     show('idle');
   }
 
+  // only the front loop plays: the hidden one is paused once its fade has run
+  // (.35s in main.css), so the page decodes one video instead of two
+  let pauseTimer = null;
   function show(name) {
     if (current === name) return;
     current = name;
+    const front = layers[name];
+    if (front && front.paused) front.play().catch(() => {});
     for (const k of Object.keys(layers)) {
       layers[k].classList.toggle('front', k === name);
     }
+    clearTimeout(pauseTimer);
+    pauseTimer = setTimeout(() => {
+      for (const k of Object.keys(layers)) if (k !== current) layers[k].pause();
+    }, 400);
   }
 
   function setState(mode) {

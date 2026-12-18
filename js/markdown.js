@@ -133,5 +133,96 @@ const Markdown = (() => {
     return out.join('\n');
   }
 
-  return { render };
+  /* toText(md): the same document as plain, readable text for a long text node
+   * (which holds plain text only: no bold, no headings sizes). Hierarchy comes
+   * from capitals and blank lines; tables become one block per row, each cell
+   * on its own "header: value" line, so they read in a narrow window. Images are
+   * dropped (they have their own image nodes); links keep their text. */
+  function plainInline(t) {
+    return t
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1')
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1$2')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function toText(src, opts) {
+    const dropTitle = !opts || opts.dropTitle !== false;
+    const lines = src.replace(/\r/g, '').split('\n');
+    const blocks = [];
+    let para = [], quote = [], list = [];   // raw lines; inline marks are stripped on flush
+    let inCode = false, code = [];
+    let firstHeading = true;
+    const flushPara = () => { const p = plainInline(para.join(' ')); if (p) blocks.push(p); para = []; };
+    const flushQuote = () => {
+      const q = plainInline(quote.join(' '));
+      if (q) blocks.push(/^["“'‘]/.test(q) ? q : '“' + q + '”');
+      quote = [];
+    };
+    const flushList = () => {
+      if (list.length) blocks.push(list.map(it => it.mark + plainInline(it.raw)).join('\n'));
+      list = [];
+    };
+    const flush = () => { flushPara(); flushQuote(); flushList(); };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].replace(/\s+$/, '');
+      if (/^```/.test(line)) {
+        if (inCode) { blocks.push(code.join('\n')); code = []; inCode = false; }
+        else { flush(); inCode = true; }
+        continue;
+      }
+      if (inCode) { code.push(line); continue; }
+      if (!line.trim()) { flush(); continue; }
+
+      if (isTableRow(line) && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        flush();
+        const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => plainInline(c));
+        const head = cells(line);
+        i++;
+        while (i + 1 < lines.length && isTableRow(lines[i + 1])) {
+          i++;
+          const row = cells(lines[i]);
+          blocks.push(row.map((c, k) => (k === 0 || !head[k] || head.length === 2 ? c : head[k].toLowerCase() + ': ' + c)).filter(Boolean).join('\n'));
+        }
+        continue;
+      }
+      let m;
+      if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {
+        flush();
+        const text = plainInline(m[2]);
+        if (firstHeading && m[1].length === 1 && dropTitle) { firstHeading = false; continue; } // the node title names it
+        firstHeading = false;
+        blocks.push(text.toUpperCase());
+      } else if (/^(---+|\*\*\*+)\s*$/.test(line)) {
+        flush();
+      } else if ((m = line.match(/^>\s?(.*)$/))) {
+        flushPara(); flushList();
+        if (m[1].trim()) quote.push(m[1]); else flushQuote();   // a bare ">" separates quoted paragraphs
+      } else if ((m = line.match(/^(\s*)[-*+]\s+(.*)$/))) {
+        flushPara(); flushQuote();
+        list.push({ mark: m[1].length >= 2 ? '   · ' : '· ', raw: m[2] });
+      } else if ((m = line.match(/^(\s*)(\d+)[.)]\s+(.*)$/))) {
+        flushPara(); flushQuote();
+        list.push({ mark: (m[1].length >= 2 ? '   ' : '') + m[2] + '. ', raw: m[3] });
+      } else if (/^!\[[^\]]*\]\([^)]*\)$/.test(line.trim())) {
+        flush();                                       // a picture on its own line
+      } else if (list.length && !para.length) {
+        list[list.length - 1].raw += ' ' + line.trim(); // a wrapped list item continues
+      } else if (quote.length) {
+        quote.push(line);                              // lazy continuation of a quote
+      } else {
+        para.push(line);
+      }
+    }
+    flush();
+    if (inCode && code.length) blocks.push(code.join('\n'));
+    return blocks.filter(b => b.trim()).join('\n\n');
+  }
+
+  return { render, toText };
 })();

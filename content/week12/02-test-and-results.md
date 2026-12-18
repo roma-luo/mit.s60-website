@@ -125,3 +125,7 @@ Stop with Ctrl-C, then `adb kill-server`. Without glasses: `node scripts/capsule
   card). Gaze comes from Meta's open eye-tracking model (`projectaria_eyetracking`).
 - The two figures, the tables on these pages and the script that computes them from the session
   log were made with Claude Code.
+- The design and reflection page holds my own answers. I gave them in Chinese; Claude Code
+  translated and arranged them. The "mixed-initiative" reading and the caveat about inward eye
+  cameras came out of a discussion with it. The bullet lists marked "as built" are facts about the
+  system that it added.

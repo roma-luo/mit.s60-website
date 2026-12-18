@@ -36,26 +36,36 @@ back to static.
 
 ## Use it
 
-- The screen is a board of draggable windows: **s60-in** (input), **s60-self**
-  (the portrait window: its title-bar dot is the status LED), **s60-out**
-  (answers), wired port to port. The input box is always on screen, always ready.
+The board follows the **Noir Node** design system (black node windows,
+left-in / right-out ports, wires as the protagonist). Its engine and styles
+are vendored: `js/noir-node.js`, `css/noir-node.css`, `css/tokens.css`.
+
+- Three windows, wired port to port: **s60-in** (input), **s60-self** (the
+  portrait, 9:16), **s60-out** (the answer, a 1:1 text node). The input box is
+  always on screen, always ready.
 - Type a question, `Enter` to send (`Shift+Enter` = newline, `/` focuses the
   box). Ask: *"what did you do in week 1"*, *"the three project ideas"*,
   *"who are you"*.
 - The agent answers aloud while the answer types out in s60-out, in sync with
-  the voice. Memories it cites appear as **child windows** to the right of
-  s60-out, one card each on their own wire: several at once (*"what are the
-  three ideas"* → three cards). Long texts live in clipped wells with an
-  `expand` pill that grows them in place; the dot in a child's title bar
-  dismisses it. No overlays, ever.
-- Drag any window to move it (it leans and lifts while held); drag empty
-  space to pan the board; the mouse wheel zooms around the cursor (trackpad
-  pinch too). Bottom-right zoom controls: `−` / percentage (= fit all) / `+`;
-  keys Cmd/Ctrl `=` `-` `0` do the same.
-- `/index` or the tiny dot at bottom-right opens a card grid of every memory;
-  click a card to load it into s60-out + a child window (no speech).
-  `Esc` stops speech and folds expanded wells back.
-- Mic button = speech input (Chrome only).
+  the voice. An answer too long for the text node turns s60-out into a
+  **long text node** in place (same place, same wires), never a scrollbar.
+- Every memory it cites comes out as a **long text node** holding the whole
+  document, one row per memory to the right of s60-out, with the memory's
+  pictures and recordings chained after it as image nodes. A long text node
+  grows with its text up to 3:4, then fades out with a `+`; `+` opens it to
+  9:16 and beyond that it scrolls.
+- **Click any window to open it large** on the board: a memory becomes a
+  big reading window (same type size, more room), pictures re-render
+  larger. Neighbours step aside and come back. `Esc`, a click on empty
+  board, or a click on another window closes it.
+- Drag a window by its title to move it; drag empty board to pan; wheel or
+  pinch zooms around the cursor. `F` fits everything, Cmd/Ctrl `=` `-` `0`
+  zoom in / out / home. Drag from a port to rewire; double-click a wire to
+  cut it; `Delete` removes a selected memory window (never the main three).
+- `/index` or the dot at bottom-right: the dot opens one pill per week /
+  section, `/index` a card grid of every memory; picking one loads it (no
+  speech). `Esc` stops speech and folds opened (`+`) windows back.
+- REC = speech input (Chrome only).
 - The default brain is **live** (cloud API) both online and locally
   (`npm run dev`). `?brain=static` forces the static,
   no-network mode anywhere. If the live brain fails it silently falls back
@@ -119,10 +129,13 @@ Who the digital self *is* lives in `content/persona.json`.
 ## Structure
 
 ```
-index.html          single page: board stage, three windows, zoom controls
-css/main.css        board design system: beveled chassis, wells, pills, wires
-js/canvas.js        the board engine: viscous window drag, anchored wheel zoom,
-                    pan, fit-all, ports + wires
+index.html          single page: boot screen, board host, memory bar, index sheet
+css/tokens.css      Noir Node tokens (generated from the design system's tokens.json)
+css/noir-node.css   Noir Node component styles (vendored, unchanged)
+css/main.css        site layer: portrait, attachment media, memory bar, index sheet
+js/noir-node.js     Noir Node engine (vendored): canvas, nodes, ports, wires,
+                    viscous drag, click-to-enlarge, overflow hand-off; plus
+                    marked "site extension" hooks (frame, box, moveTo, canRemove)
 js/face.js          procedural face renderer (fallback when video clips are missing)
 js/facevideo.js     video face renderer (assets/idle.mp4 + assets/talking.mp4 loops)
 js/voice.js         TTS mouth-driving + chunked speech + optional STT
@@ -130,9 +143,10 @@ js/brain.js         static fallback brain (canned + keyword search)
 js/agentloop.js     shared hand-written agent loop (recall/show tools)
 js/apibrain.js      live mode: DeepSeek via /api/chat, recall via /api/recall
 js/memory.js        manifest + persona loader, keyword search, document fetch
-js/markdown.js      minimal md→html (tables, blockquotes), zero dependencies
+js/markdown.js      minimal md→html (index thumbnails) and md→plain text
+                    (long text nodes: capitals for headings, tables as rows)
 js/agent.js         conversation state machine
-js/main.js          boot + UI (windows, wells, children, typewriter reveal)
+js/main.js          boot + UI: the three windows, memory rows, reveal, bar, index
 api/chat.js         serverless proxy: DeepSeek chat completions
 api/recall.js       serverless search: BM25 + vector RRF over content/index.json
 lib/                embed.js (OpenAI query vectors), index.js (index loader),

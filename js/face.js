@@ -9,9 +9,9 @@
 var Face = (() => {
   let canvas, ctx, W, H, rafId = null;
 
-  const INK = '#7fd8e8';
-  const INK_DIM = '#3d6d7a';
-  const GLOW = '#4fc3f7';
+  const INK = '#ececec';      // Noir Node: grayscale only (ink)
+  const INK_DIM = '#707070';  // led-off
+  const GLOW = '#f2f2f2';     // port-live
 
   const s = {
     mode: 'idle',
@@ -127,7 +127,7 @@ var Face = (() => {
 
     // faint digital ambience: concentric scan rings behind the head
     ctx.save();
-    ctx.strokeStyle = 'rgba(79,195,247,0.05)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
     ctx.lineWidth = 1;
     for (let i = 1; i <= 4; i++) {
       ctx.beginPath();
@@ -240,7 +240,7 @@ var Face = (() => {
       const h = open * 0.16 * r;
       ctx.quadraticCurveTo(0, -0.02 * r, w, 0);
       ctx.quadraticCurveTo(0, h * 2, -w, 0);
-      ctx.fillStyle = 'rgba(79,195,247,0.25)';
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
       ctx.fill();
     }
     ctx.stroke();

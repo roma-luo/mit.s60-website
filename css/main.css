@@ -1,287 +1,71 @@
-/* MAS S60: Digital Self · node-board edition.
- * Design system ported from the node-board handoff (DESIGN.md):
- * beveled black chassis with masked rims, dark text wells, full-pill
- * buttons, free windows on a pannable/zoomable board. Ground #0a0a0a so
- * the cast shadows have something to darken.
+/* MAS S60: Digital Self · Noir Node edition.
  *
- * R3: never promote layers: no will-change/transform3d on the canvas or
- * windows, so zoomed text is re-rasterised and stays sharp. */
-
-:root {
-  --bg: #0a0a0a;
-
-  /* card material: beveled black (sampled from the pre-order button).
-     the lit face lives in --card-head-face, the 1px ring opacity in --gloss */
-  --gloss: 1;
-
-  --card-face:
-    linear-gradient(0deg,
-      rgba(255,255,255,0.130) 0px,
-      rgba(255,255,255,0.075) 12px,
-      rgba(255,255,255,0.025) 30px,
-      rgba(255,255,255,0.000) 54px),
-    radial-gradient(120% 90% at 50% 0%, #1c1c1c 0%, #0e0e0e 55%, #070707 100%);
-
-  --card-head-face: linear-gradient(180deg,
-    #090909 0px, #090909 1px,
-    #5c5c5c 2px, #4e4e4e 5px,
-    #262626 12px, #181818 22px, #111111 100%);
-
-  --card-rim: linear-gradient(180deg,
-    rgba(255,255,255,0.55) 0px,
-    rgba(255,255,255,0.14) 2px,
-    rgba(255,255,255,0.07) 45%,
-    rgba(255,255,255,0.09) 90%,
-    rgba(255,255,255,0.26) 100%);
-
-  --card-groove: rgba(0,0,0,0.85);
-  --card-radius: 8px;
-  --card-shadow:
-    inset 0 0 0 1px var(--card-groove),
-    inset 0 0 22px rgba(0,0,0,0.65),
-    0 0 18px rgba(0,0,0,0.85),
-    0 10px 24px -6px rgba(0,0,0,0.95),
-    0 18px 50px rgba(0,0,0,0.6);
-  --card-shadow-lift: var(--card-shadow), 0 36px 70px -14px rgba(0,0,0,0.95);
-
-  /* text */
-  --fg: #ffffff;
-  --fg-3: rgba(255,255,255,0.45);
-  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --fw: 400;
-  --fs-head: 11px;
-  --fs-body: 10px;
-  --label-color: #d4d4d4;
-  --label-tracking: 0.18em;
-  --head-h: 30px;
-
-  /* status lights (idle + agent states; drag uses white + glow) */
-  --led-idle: #d9d9d9;
-  --led-listening: #ff4d4d;
-  --led-thinking: #ffb020;
-  --led-speaking: #37d67a;
-
-  /* control button (sampled from the REC reference) */
-  --btn-h: 26px;
-  --btn-radius: 999px;
-  --btn-face: linear-gradient(180deg, #171717 0px, #131313 9px, #080808 100%);
-  --btn-rim: linear-gradient(180deg,
-    rgba(255,255,255,0.35) 0px,
-    rgba(255,255,255,0.06) 2px,
-    rgba(255,255,255,0.04) 60%,
-    rgba(255,255,255,0.23) 100%);
-  --btn-dot: #7b7b7b;
-
-  /* text well */
-  --well-bg: #060606;
-  --well-fg: rgba(255,255,255,0.80);
-  --well-recess: rgba(0,0,0,0.95);
-  --well-radius: 6px;
-  --well-pad: 15px;
-  --fs-well: 10.5px;
-  --lh-well: 1.72;
-  --well-fade: 46px;
-
-  /* short text */
-  --fs-well-short: 14px;
-  --lh-well-short: 1.45;
-
-  /* wires */
-  --wire: rgba(255,255,255,0.88);
-}
+ * The board, its windows, ports, wires, buttons and LEDs come from the Noir
+ * Node design system: css/tokens.css (generated from its tokens.json) and
+ * css/noir-node.css (its component styles, unchanged). This file only adds
+ * what the site needs on top: the page frame, the portrait in s60-self,
+ * attachment media, the memory bar, the index sheet and the boot screen.
+ * Every colour, size and radius is a token; nothing here adds a colour. */
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 html, body { height: 100%; overflow: hidden; }
 
 body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--font);
-  font-weight: var(--fw);
+  background: var(--canvas-bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
   overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
 }
 
 .hidden { display: none !important; }
 
-/* no visible scrollbar UI anywhere (scroll stays where structurally needed) */
-html, body, * { scrollbar-width: none; }
-::-webkit-scrollbar { display: none; }
+/* the page never scrolls; long text nodes scroll inside themselves */
+html, body { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
 
-/* ============================ the chassis ============================ */
-.node {
-  position: relative;
-  width: 340px;
-  background: var(--card-face);
-  border: 1px solid transparent;
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-/* the 1px rim, painted as a masked ring so the border box keeps its size */
-.node::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--card-rim);
-  opacity: var(--gloss);
-  pointer-events: none;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
+/* ============================ the board ============================ */
+#board { position: fixed; inset: 0; }
+#board > .nn-canvas { position: absolute; inset: 0; }
+.nn-canvas:focus-visible { outline: none; }
 
-.node__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  height: var(--head-h);
-  padding: 0 10px;
-  background: var(--card-head-face);
-  border-bottom: 1px solid rgba(0,0,0,0.9);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.06);
-}
-.node__label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--label-color);
-  font-size: var(--fs-head);
-  font-weight: var(--fw);
-  letter-spacing: var(--label-tracking);
-  text-transform: lowercase;
-}
-.node__led {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--led-idle);
-  transition: background 200ms ease, box-shadow 200ms ease;
-}
-.node__led[data-state="empty"] { background: var(--fg-3); }
-.node__led[data-state="listening"] { background: var(--led-listening); }
-.node__led[data-state="thinking"] { background: var(--led-thinking); animation: led-pulse 1s ease-in-out infinite; }
-.node__led[data-state="speaking"] { background: var(--led-speaking); }
-@keyframes led-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+/* the hint sits left of the memory dot, never under it; phones have no room for it */
+.nn-hint { right: 44px; }
+@media (max-width: 699px) { .nn-hint { display: none; } }
 
-.node__body { padding: 10px; }
+/* performance: the hover halo breathes by cross-fading its bright ring (::after, from
+   noir-node.css) with its dim ring (::before) in opacity, which the compositor runs
+   without repainting, instead of animating border and shadow every frame. The bright
+   and dim ends are the same rings as in the design system. */
+.nn-node::before {
+  content: ""; position: absolute; inset: -7px; pointer-events: none;
+  border-radius: calc(var(--radius-node) + 7px);
+  border: 1px solid var(--halo-dim);
+  box-shadow: 0 0 6px 0 var(--halo-glow-dim), inset 0 0 4px var(--halo-glow-dim);
+  opacity: 0;
+}
+.nn-node.is-dwell::after { animation: nn-breathe-out 2.6s ease-in-out .9s infinite; will-change: opacity; }
+.nn-node.is-dwell::before { animation: nn-breathe-in 2.6s ease-in-out .9s infinite; will-change: opacity; }
+@keyframes nn-breathe-out { 50% { opacity: 0; } }
+@keyframes nn-breathe-in { 50% { opacity: 1; } }
+.nn-node--file::before, .nn-ghost::before { display: none; }
+@media (prefers-reduced-motion: reduce) { .nn-node.is-dwell::after, .nn-node.is-dwell::before { animation: none; } }
 
-.node__meta {
-  display: flex;
-  align-items: flex-end;          /* button bottom flush with the last meta line */
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 10px 10px;
-  font-size: var(--fs-body);
-  line-height: 1.6;
-}
-/* meta rows read all lowercase, keys and values alike */
-.meta-row { text-transform: lowercase; }
-.meta-row span { color: var(--fg-3); margin-right: .4em; }
-.meta-row b { color: var(--label-color); font-weight: var(--fw); }
+/* text in long text nodes and wells is selectable; the rest of the board is not */
+.nn-long__text, .nn-well, .nn-quote, .nn-field { -webkit-user-select: text; user-select: text; }
 
-/* close control on spawned child windows: 9px dot, × on hover */
-.node__close { position: relative; width: 16px; height: 16px; background: none; border: none; cursor: pointer; flex: none; }
-.node__close::before {
-  content: '';
-  position: absolute;
-  inset: 3.5px;
-  border-radius: 50%;
-  background: var(--fg-3);
-}
-.node__close:hover::before { background: transparent; }
-.node__close:hover::after {
-  content: '×';
-  position: absolute;
-  inset: 0;
-  color: var(--fg);
-  font-size: 14px;
-  line-height: 16px;
-  text-align: center;
-}
+/* long text nodes read as documents: paragraphs keep their blank lines (pre-wrap) */
+.nn-long__text { tab-size: 2; }
 
-/* ============================ the button ============================ */
-.btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--btn-h);
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--btn-radius);
-  background: var(--btn-face);
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.9),
-              0 1px 0 rgba(0,0,0,0.55);
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: var(--fw);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-decoration: none;
-  color: var(--label-color);
-  cursor: pointer;
-  transition: background 160ms ease, box-shadow 120ms ease, transform 90ms ease;
-}
-.btn::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--btn-rim);
-  pointer-events: none;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
-.btn__label {
-  display: inline-block;
-  min-width: 65px;      /* the wider label (collapse, 64px): pill must not resize */
-  text-align: center;
-}
-.btn__dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--btn-dot);
-  box-shadow: inset 0 -1px 0 rgba(0,0,0,0.35);
-  transition: background 240ms ease, box-shadow 240ms ease;
-}
-.btn:hover { --btn-face: linear-gradient(180deg, #202020 0px, #1a1a1a 9px, #0d0d0d 100%); background: var(--btn-face); }
-.btn:active {
-  background: linear-gradient(180deg, #090909 0px, #101010 100%);
-  box-shadow: inset 0 2px 4px -1px rgba(0,0,0,0.9),
-              inset 0 0 0 1px rgba(0,0,0,0.9);
-  transform: translateY(0.5px);
-}
-.btn:active::before { opacity: 0.35; }
-.btn:focus-visible { outline: 1px solid rgba(255,255,255,0.35); outline-offset: 2px; }
-/* expanded state: the dot lights up with a glow */
-.btn.is-open .btn__dot {
-  background: var(--led-idle);
-  box-shadow: inset 0 -1px 0 rgba(0,0,0,0.35), 0 0 6px rgba(217,217,217,0.35);
-}
+/* ============================ s60-in ============================ */
+/* the input field follows the node: no fixed 128px floor on small screens */
+.nn-input .nn-field { min-height: 104px; }
+@media (max-width: 699px) { .nn-input .nn-field { min-height: 52px; } }
 
-/* ============================ image window ============================ */
-.node--image .node__body { padding: 10px; }
-.portrait {
-  position: relative;
-  aspect-ratio: 848 / 1280;
-  background: #ffffff;
-  border-radius: 6px;
-  box-shadow: 0 1px 0 rgba(255,255,255,0.10);
-  overflow: hidden;
-}
+/* ============================ s60-self ============================ */
+/* the portrait fills the image frame (cover, never stretched) */
+.portrait { position: absolute; inset: 0; background: #ffffff; overflow: hidden; }
 .portrait img,
 .portrait video,
 .portrait canvas,
@@ -291,272 +75,89 @@ html, body, * { scrollbar-width: none; }
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;            /* uniform scale, fills the frame, never stretched */
-  object-position: 50% 50%;
+  object-fit: cover;
+  object-position: 50% 30%;
   pointer-events: none;
 }
-.portrait canvas { position: relative; }
-/* attachment windows: the frame takes the media's own aspect ratio (set
-   from its natural size once known) so a landscape diagram or a screen
-   recording shows whole instead of a centre strip of a portrait crop */
-.portrait.media { aspect-ratio: var(--media-ar, 16 / 9); background: #000; }
-.portrait.media video { pointer-events: auto; object-fit: contain; }
 .portrait .face-video { opacity: 0; transition: opacity .35s ease; }
 .portrait .face-video.front { opacity: 1; }
-/* the recess has to sit ABOVE the photo, or the image paints over it */
-.portrait::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.9),
-              inset 0 3px 6px -2px rgba(0,0,0,0.45);
-  pointer-events: none;
+
+/* ============================ attachments ============================ */
+/* image nodes keep the window ratio (9:16 or 16:9); a picture far from that
+   ratio is shown whole on the well instead of being cropped away */
+.nn-viewer__img.is-contain { object-fit: contain; background: var(--well); }
+.nn-viewer__frame video {
+  position: absolute; inset: 0; display: block;
+  width: 100%; height: 100%;
+  object-fit: contain; background: var(--well);
 }
 
-/* ============================ text wells ============================ */
-.well {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--well-radius);
-  overflow: hidden;
-  background: var(--well-bg);
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.9),
-              inset 0 5px 12px -3px var(--well-recess),
-              inset 0 -1px 0 rgba(255,255,255,0.07),
-              0 1px 0 rgba(255,255,255,0.10);
-}
-.well__text {
-  height: 100%;
-  padding: var(--well-pad);
-  font-size: var(--fs-well);
-  line-height: var(--lh-well);
-  letter-spacing: 0.005em;
-  color: var(--well-fg);
-  overflow: hidden;
-}
-.well__text p + p { margin-top: calc(var(--fs-well) * var(--lh-well) * 0.6); }
-/* expanded memory documents (Markdown.render output) inside a well: the
-   global reset strips every margin/padding, so the document gets its own
-   compact scale here. Images and tables must never outgrow the well. */
-:is(.well__text, .short__doc) h1, :is(.well__text, .short__doc) h2, :is(.well__text, .short__doc) h3,
-:is(.well__text, .short__doc) h4, :is(.well__text, .short__doc) h5, :is(.well__text, .short__doc) h6 {
-  color: var(--fg);
-  font-weight: 600;
-  line-height: 1.3;
-  margin: 1.4em 0 0.5em;
-}
-:is(.well__text, .short__doc) h1 { font-size: 1.45em; margin-top: 0; }
-:is(.well__text, .short__doc) h2 { font-size: 1.2em; }
-:is(.well__text, .short__doc) h3, :is(.well__text, .short__doc) h4, :is(.well__text, .short__doc) h5, :is(.well__text, .short__doc) h6 { font-size: 1.05em; }
-:is(.well__text, .short__doc) ul, :is(.well__text, .short__doc) ol { margin: 0.6em 0; padding-left: 1.4em; }
-:is(.well__text, .short__doc) li + li { margin-top: 0.25em; }
-:is(.well__text, .short__doc) strong { color: var(--fg); font-weight: 600; }
-:is(.well__text, .short__doc) a { color: var(--fg); text-underline-offset: 2px; }
-:is(.well__text, .short__doc) code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.92em;
-  background: rgba(255,255,255,0.07);
-  border-radius: 3px;
-  padding: 0 0.3em;
-}
-:is(.well__text, .short__doc) pre { margin: 0.8em 0; padding: 0.7em; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden; white-space: pre-wrap; }
-:is(.well__text, .short__doc) pre code { background: none; padding: 0; }
-:is(.well__text, .short__doc) blockquote { margin: 0.8em 0; padding-left: 0.9em; border-left: 1px solid rgba(255,255,255,0.25); color: var(--fg-3); }
-:is(.well__text, .short__doc) hr { border: none; border-top: 1px solid rgba(255,255,255,0.12); margin: 1.2em 0; }
-:is(.well__text, .short__doc) img { display: block; max-width: 100%; height: auto; margin: 0.8em 0; border-radius: 4px; }
-:is(.well__text, .short__doc) table { width: 100%; border-collapse: collapse; margin: 0.8em 0; font-size: 0.92em; table-layout: fixed; }
-:is(.well__text, .short__doc) th, :is(.well__text, .short__doc) td { text-align: left; vertical-align: top; padding: 0.35em 0.4em; border-bottom: 1px solid rgba(255,255,255,0.10); overflow-wrap: anywhere; }
-:is(.well__text, .short__doc) th { color: var(--fg); font-weight: 600; }
-:is(.well__text, .short__doc) p + p, :is(.well__text, .short__doc) p + ul, :is(.well__text, .short__doc) ul + p { margin-top: 0.7em; }
-/* the answer is plain text: keep the model's line and paragraph breaks */
-.well__text p.answer { white-space: pre-line; }
-.well__text .placeholder { color: var(--fg-3); }
-/* the clipped text runs out under a fade at the bottom of the well */
-.well::after {
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: var(--well-fade);
-  background: linear-gradient(180deg, transparent 0%, var(--well-bg) 85%);
-  pointer-events: none;
-  transition: opacity 240ms ease;
-}
-.well.is-open::after { opacity: 0; }
-/* both ways: the collapse needs its transitionend too */
-.well { transition: height 420ms cubic-bezier(0.2, 0, 0, 1); }
-/* long text that fits its well shows whole: no fade, no expand button */
-.node--long.is-fit .well::after { display: none; }
-.node--long.is-fit .node__more { display: none; }
-
-/* memory cards carry both forms of their key content: the well (long
-   window) or the face text (short window), picked by fitShort. Expand stays:
-   it opens the full document. */
-.child.node--long .short__text { display: none; }
-.child.node--short .well { display: none; }
-.child.is-measuring .short__text { display: block; }
-.child.is-fit .node__more { display: inline-flex; }
-
-/* document window: the whole of a memory too long for any card, set
-   small and dense, read like a printed sheet */
-.node--doc { width: 460px; }   /* sizeDoc sets the real width */
-.node--doc .node__body { padding: 14px; }
-/* one voice for the whole sheet: every element at the same size, weight
-   (light) and colour; headings, bold, italics, code and links are not set
-   apart, only paragraph and list breaks remain */
-.doc__text {
-  font-family: "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif;
-  font-size: 7.5px;
-  font-weight: 300;
-  line-height: 1.38;
-  color: var(--well-fg);
-  overflow-wrap: anywhere;
-  column-gap: 16px;
-  column-rule: 1px solid rgba(255,255,255,0.06);
-}
-.doc__text * {
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-  text-decoration: none;
-  background: none;
-  border: none;
-}
-.doc__text > * { break-inside: avoid-column; }
-.doc__text > p, .doc__text > ul, .doc__text > ol { break-inside: auto; }
-.doc__text > * + * { margin-top: 0.5em; }
-.doc__text ul, .doc__text ol { padding-left: 1.2em; }
-.doc__text blockquote { padding-left: 0.8em; }
-.doc__text pre { white-space: pre-wrap; }
-.doc__text table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.doc__text th, .doc__text td { text-align: left; vertical-align: top; padding: 0.15em 0.35em 0.15em 0; }
-.doc__text hr { display: none; }
-
-/* short text: no well, the content sits on the face */
-.node--short .node__body { padding: 14px 10px 8px; }
-.short__text {
-  color: var(--fg);
-  font-size: var(--fs-well-short);
-  line-height: var(--lh-well-short);
-  letter-spacing: -0.003em;
-}
-/* a whole short document on the face (fitShort): markdown at face size */
-.short__doc h1 { font-size: 1.15em; }
-.short__doc h2 { font-size: 1.05em; }
-
-/* ============================ INPUT window ============================ */
-#query {
-  display: block;
-  width: 100%;
-  background: transparent;
-  border: none;
-  outline: none;
-  color: var(--fg);
-  font-family: var(--font);
-  font-weight: var(--fw);
-  font-size: var(--fs-well-short);
-  line-height: var(--lh-well-short);
-  letter-spacing: -0.003em;
-  resize: none;
-  -webkit-user-select: text;   /* the one selectable element on the board */
-          user-select: text;
-}
-#query::placeholder { color: var(--fg-3); }
-.input-tools { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
-#mic-btn.listening .btn__dot { background: var(--led-listening); animation: led-pulse 1s ease-in-out infinite; }
-
-/* ============================ the board ============================ */
-.stage {
+/* ============================ index dot + memory bar ============================ */
+#index-dot {
   position: fixed;
-  inset: 0;
-  overflow: hidden;
-  touch-action: none;
-  background: var(--bg);
-  cursor: grab;                 /* empty space drags the board */
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 15;
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--led-off);
+  box-shadow: inset 0 1px 1px rgba(0,0,0,0.5);
+  cursor: pointer;
+  transition: background .2s, box-shadow .2s;
 }
-.stage.is-panning, .stage.is-panning * { cursor: grabbing; }
-.canvas {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 4000px;
-  height: 3000px;
-  transform-origin: 0 0;
-  /* R3: no will-change here or on the windows: a promoted layer is
-     rasterised once and then scaled as a bitmap, which blurs zoomed text.
-     the canvas needs a real size: an svg layer at 0x0 never paints, so
-     wires and ports vanish even with overflow: visible. */
-}
-.canvas > .node {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 50% 50%;
-  cursor: grab;
-  touch-action: none;
-  -webkit-user-select: none;
-          user-select: none;
-  transition: box-shadow 240ms ease;
-}
-/* nothing on the board is selectable: the whole window is the drag handle;
-   the only exception is the INPUT textarea, re-enabled below */
-.stage, #index-overlay {
-  -webkit-user-select: none;
-          user-select: none;
-}
-img, video { -webkit-user-drag: none; }
-.canvas > .node.is-dragging {
-  cursor: grabbing;
-  box-shadow: var(--card-shadow-lift);
-}
-.canvas > .node.is-dragging .node__led {
-  background: #ffffff;
-  box-shadow: 0 0 8px rgba(255,255,255,0.55);
-}
+#index-dot::before { content: ""; position: absolute; inset: -8px; }   /* 26px hit area */
+#index-dot:hover, #index-dot.is-open { background: var(--led-on); box-shadow: var(--shadow-led); }
+#index-dot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* wires + ports: wire layers before port layers, so ports cap the ends */
-.layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+/* one-word pills standing on the dot; they slide in one after another */
+#memory-bar {
+  position: fixed;
+  right: var(--space-4);
+  bottom: 42px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  max-height: calc(100vh - 64px);
   pointer-events: none;
 }
-.layer .wire { fill: none; stroke: var(--wire); stroke-width: 1; }
-.layer .port { fill: rgba(255,255,255,0.28); }
-.layer .port.is-linked { fill: #d9d9d9; }
-/* signal flow while the agent thinks / speaks */
-.layer .wire.flow { stroke-dasharray: 4 6; animation: wire-flow .8s linear infinite; }
-@keyframes wire-flow { from { stroke-dashoffset: 10; } to { stroke-dashoffset: 0; } }
+#memory-bar.is-open { pointer-events: auto; }
+#memory-bar .nn-btn {
+  min-width: 150px;
+  text-transform: lowercase;
+  opacity: 0;
+  transform: translateX(14px);
+  transition: opacity 260ms ease, transform 420ms cubic-bezier(0.2, 0, 0, 1),
+              border-color .15s, filter .15s;
+}
+#memory-bar .nn-btn__label { text-align: left; }
+#memory-bar.is-open .nn-btn {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--i, 0) * 40ms), calc(var(--i, 0) * 40ms), 0ms, 0ms;
+}
+@media (max-height: 560px) {
+  #memory-bar { flex-flow: column wrap-reverse; align-content: flex-end; }
+}
 
-/* spawned child windows: opacity-only entrance (the engine owns transform) */
-.canvas > .node.child { transition: opacity .35s ease, box-shadow 240ms ease; }
-.child.entering { opacity: 0; }
-.canvas > .node.child.leaving { opacity: 0; transition-duration: .12s; }
-
-/* module-running highlight: rim brightens, LED already carries the state */
-.node.active { --gloss: 1; }
-.node.active::before { background: linear-gradient(180deg,
-  rgba(255,255,255,0.75) 0px,
-  rgba(255,255,255,0.22) 2px,
-  rgba(255,255,255,0.12) 45%,
-  rgba(255,255,255,0.16) 90%,
-  rgba(255,255,255,0.38) 100%); }
-
-/* ============================ index overlay ============================ */
+/* ============================ index sheet ============================ */
 #index-overlay {
   position: fixed;
   inset: 0;
   z-index: 25;
   overflow-y: auto;
   padding: 6vh 6vw;
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  background: rgba(7,7,7,0.94);
   backdrop-filter: blur(6px);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition: opacity 260ms ease, visibility 0s linear 260ms;
+  -webkit-user-select: none;
+  user-select: none;
 }
 #index-overlay.is-open {
   opacity: 1;
@@ -564,99 +165,32 @@ img, video { -webkit-user-drag: none; }
   pointer-events: auto;
   transition: opacity 260ms ease;
 }
-/* cards rise in one after another; on close they just fade with the sheet */
-#index-overlay .index-card {
+#index-title { color: var(--ink-muted); margin-bottom: var(--space-6); }
+#index-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-6); }
+
+/* index cards are static Noir nodes: head, image well, param rows */
+#index-grid .nn-node { width: auto; cursor: pointer; }
+#index-grid .nn-node .nn-node__head { cursor: pointer; }
+#index-grid .nn-node .nn-viewer__frame { aspect-ratio: 16 / 9; }
+#index-grid .nn-node .nn-viewer__img { object-fit: cover; }
+#index-grid .nn-node .nn-param__v { min-width: 0; }
+#index-overlay .nn-node {
   opacity: 0;
   transform: translateY(12px);
-  transition: opacity 320ms ease, transform 420ms cubic-bezier(0.2, 0, 0, 1),
-              box-shadow 240ms ease;
+  transition: opacity 320ms ease, transform 420ms cubic-bezier(0.2, 0, 0, 1), border-color .18s;
 }
-#index-overlay.is-open .index-card {
+#index-overlay.is-open .nn-node {
   opacity: 1;
   transform: none;
-  transition-delay: calc(var(--i, 0) * 35ms);
+  transition-delay: calc(var(--i, 0) * 35ms), calc(var(--i, 0) * 35ms), 0ms;
 }
-#index-overlay.is-open .index-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--card-shadow-lift);
-  --gloss: 1;
-  transition-delay: 0ms;
+#index-overlay .nn-node:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.index-card__empty {
+  display: grid; place-items: center; height: 100%;
+  color: var(--ink-muted); text-transform: lowercase;
 }
-#index-title { color: var(--label-color); font-size: 11px; letter-spacing: var(--label-tracking); margin-bottom: 24px; text-transform: lowercase; }
-#index-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
-.index-card { cursor: pointer; width: auto; }
-.index-card .node__body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 64px;
-  color: var(--fg-3);
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-  font-size: 10px;
-  text-align: center;
-}
-.index-card .node__body.has-image { padding: 0; }
-.index-card .node__body img { display: block; width: 100%; max-height: 140px; object-fit: cover; }
-.index-card__more {
-  display: block;
-  padding: 0 10px 10px;
-  color: var(--fg-3);
-  font-size: 10px;
-  letter-spacing: var(--label-tracking);
-  text-transform: lowercase;
-}
-.index-card:hover .index-card__more { color: var(--label-color); }
-
-/* the only permanent misc UI: 8px dot, bottom-right */
-#index-dot {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: none;
-  background: var(--fg-3);
-  cursor: pointer;
-  z-index: 15;
-}
-#index-dot:hover { background: #ffffff; }
-#index-dot.is-open { background: #ffffff; box-shadow: 0 0 8px rgba(255,255,255,0.55); }
-
-/* memory bar: a column of one-word buttons (the send button's design)
-   standing on top of the dot that opens it; buttons slide in one after
-   another */
-#memory-bar {
-  position: fixed;
-  right: 18px;
-  bottom: 38px;                  /* dot: bottom 18 + 8 tall + 12 gap */
-  z-index: 15;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;          /* one width: the widest label */
-  gap: 8px;
-  pointer-events: none;
-}
-#memory-bar.is-open { pointer-events: auto; }
-#memory-bar .btn {
-  justify-content: flex-start;
-  text-transform: lowercase;
-  opacity: 0;
-  transform: translateX(14px);
-  transition: opacity 260ms ease, transform 420ms cubic-bezier(0.2, 0, 0, 1),
-              background 160ms ease, box-shadow 120ms ease;
-}
-#memory-bar .btn .btn__label { text-align: left; min-width: 0; }
-#memory-bar.is-open .btn {
-  opacity: 1;
-  transform: none;
-  transition-delay: calc(var(--i, 0) * 40ms), calc(var(--i, 0) * 40ms), 0ms, 0ms;
-}
-#memory-bar.is-open .btn:active { transform: translateY(1px); transition-delay: 0ms; }
 
 /* ============================ reduced motion ============================ */
 @media (prefers-reduced-motion: reduce) {
-  .well, .well::after, .btn, .btn__dot,
-  .canvas > .node, .node__led, #index-overlay, #index-overlay .index-card, #memory-bar .btn { transition: none; }
+  #memory-bar .nn-btn, #index-overlay, #index-overlay .nn-node, .portrait .face-video { transition: none; }
 }

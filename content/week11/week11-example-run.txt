@@ -1,0 +1,26 @@
+﻿
+=== TRAINED policy | deep_focus writer | seed 900003 ===
+  2.4m  [typing] focus=0.87  calendar low    rel=0.35  "Weekly review tomorrow"  -> DIGEST shown  30.0m
+  4.4m  [typing] focus=0.98  email    high   rel=0.18  "Submission portal closing soon"  -> NOW    shown   4.4m
+  5.8m  [typing] focus=0.47  email    low    rel=0.17  "Promo from software vendor"  -> DIGEST shown  30.0m
+  6.2m  [typing] focus=0.54  research low    rel=0.45  "Background reading list updated"  -> DIGEST shown  30.0m
+  7.8m  [typing] focus=0.71  research medium rel=0.16  "Citation found for para 2 claim"  -> HOLD   shown  10.2m
+  7.8m  [typing] focus=0.72  calendar low    rel=0.75  "Room booking confirmed"  -> DIGEST shown  30.0m
+ 15.8m  [typing] focus=1.00  research medium rel=0.97  "Data table you asked for"  -> HOLD   shown  19.2m
+ 17.7m  [typing] focus=1.00  email    medium rel=0.29  "Reviewer assignment info"  -> HOLD   shown  19.2m
+ 18.8m  [typing] focus=1.00  email    medium rel=0.32  "Co-author left comments"  -> HOLD   shown  19.2m
+ 22.9m  [typing] focus=1.00  calendar low    rel=0.55  "Dentist next month"  -> DIGEST shown  30.0m
+words=881  mid-sentence interruptions=1  urgent on time=1/1  reward=20.22
+
+=== RULE policy | deep_focus writer | seed 900003 ===
+  2.4m  [typing] focus=0.87  calendar low    rel=0.35  "Weekly review tomorrow"  -> DROP   shown never
+  4.4m  [typing] focus=0.98  email    high   rel=0.18  "Submission portal closing soon"  -> NOW    shown   4.4m
+  5.8m  [typing] focus=0.47  email    low    rel=0.17  "Promo from software vendor"  -> DROP   shown never
+  6.2m  [typing] focus=0.54  research low    rel=0.45  "Background reading list updated"  -> DIGEST shown  30.0m
+  7.8m  [typing] focus=0.71  research medium rel=0.16  "Citation found for para 2 claim"  -> HOLD   shown  10.2m
+  7.8m  [typing] focus=0.72  calendar low    rel=0.75  "Room booking confirmed"  -> DIGEST shown  30.0m
+ 15.8m  [typing] focus=1.00  research medium rel=0.97  "Data table you asked for"  -> HOLD   shown  19.2m
+ 17.7m  [typing] focus=1.00  email    medium rel=0.29  "Reviewer assignment info"  -> HOLD   shown  19.2m
+ 18.8m  [typing] focus=1.00  email    medium rel=0.32  "Co-author left comments"  -> HOLD   shown  19.2m
+ 22.9m  [typing] focus=1.00  calendar low    rel=0.55  "Dentist next month"  -> DIGEST shown  30.0m
+words=881  mid-sentence interruptions=1  urgent on time=1/1  reward=20.28

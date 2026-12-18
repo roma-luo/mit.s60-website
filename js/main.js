@@ -1,81 +1,199 @@
-/* main: boot and UI wiring for the node-board layout.
+/* main: boot and UI wiring for the Noir Node board.
  * Exposes the UI object used by Agent:
- *   UI.setState(st): LED states, wire flow, running-module rim
- *   UI.setAnswer(res, opts): fill the OUTPUT well (+ typewriter reveal)
+ *   UI.setState(st): LEDs, status row, signals along the wires
+ *   UI.setAnswer(res, opts): fill s60-out (+ typewriter reveal)
+ *   UI.startReveal / revealAnswer / finishReveal
  *   UI.spawnChildren(entries, round) / UI.cancelSpawn() / UI.collapseChildren()
- *   UI.setMode(mode): INPUT meta Mode row
- *   UI.showIndex() / UI.hideIndex()
- * The three windows (INPUT / SELF / OUTPUT) and every spawned child are free
- * bodies on the board; js/canvas.js owns dragging, zoom, pan and wires.
+ *   UI.setMode(mode): s60-in mode row
+ *   UI.showIndex() / UI.hideIndex() / UI.toggleBar()
+ *
+ * The board is a Noir Node canvas (js/noir-node.js, the design system's own
+ * engine): viscous drag, wheel zoom, pan, ports and wires, click-to-enlarge,
+ * and the overflow rule (a text node whose answer does not fit turns into a
+ * long text node in place).
+ *
+ * Windows:
+ *   s60-in    input node (text field, REC / SEND)
+ *   s60-self  portrait image node (9:16), the face
+ *   s60-out   text node (1:1); a long answer spills into a long text node
+ *   memories  one long text node per document (height follows the text,
+ *             capped at 3:4, "+" opens it to 9:16, then it scrolls; a click
+ *             opens it large), its pictures and recordings chained to its
+ *             right as image nodes. One row per memory.
  */
 
 const LABELS = {
-  input: 's60-in',
-  self: 's60-self',
-  out: 's60-out',
   output: n => 's60-out-' + String(n).padStart(2, '0'),
-  child: entry => 's60-out-' + Memory.label(entry).toLowerCase(),
-  video: (entry, att) => 's60-out-' + Memory.label({ title: entry.section }).toLowerCase() + ' · ' + attachmentLabel(att).toLowerCase(),
-  attach: (entry, att) => LABELS.child(entry) + ' · ' + att.split('/').pop().replace(/\.[^.]*$/, '').split('-').pop(),
-  mem: id => 's60-mem-' + String(id).toLowerCase()
+  mem: id => String(id).toLowerCase(),
+  // attachment title from its file name: "frontier-warning.jpg" → "frontier-warning"
+  attach: att => att.split('/').pop().replace(/\.[^.]*$/, '').toLowerCase().replace(/[_\s]+/g, '-')
 };
-
-// attachment label from the filename: strip extension, split on '-', drop a
-// leading "recording" token, uppercase the rest + RECORDING
-function attachmentLabel(att) {
-  const stem = att.split('/').pop().replace(/\.[^.]*$/, '');
-  const parts = stem.split('-');
-  if (parts[0] && parts[0].toLowerCase() === 'recording') parts.shift();
-  return (parts.join(' ').toUpperCase() + ' RECORDING').trim();
-}
 
 const UI = (() => {
   const $ = id => document.getElementById(id);
-  let answerCount = 0;
-  let answerEl = null;
-  let answerText = '';
-  let revealTimer = null;
-  let spawnGen = 0;
-  let spawnRound = null;
-  let outputExpander = null;
-  const expanders = new Map(); // child element → well expander
+  const IDS = { input: 's60-in', self: 's60-self', out: 's60-out' };
+  const MAIN = new Set(Object.values(IDS));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const delay = ms => new Promise(r => setTimeout(r, ms));
+  const param = (key, value, inPort, outPort) => ({ key, value, in: !!inPort, out: !!outPort });
 
-  function metaRow(key, value) {
-    const row = document.createElement('div');
-    row.className = 'meta-row';
-    const k = document.createElement('span');
-    k.textContent = key + ':';
-    const v = document.createElement('b');
-    v.textContent = value;
-    row.appendChild(k);
-    row.appendChild(v);
-    return row;
+  let cv = null;                 // the Noir Node canvas
+  let inputApi, selfApi, outApi; // outApi = the s60-out text node (a spill swaps it out)
+  let outBody;                   // its output body (text node well)
+  let field, recBtn;
+  let touched = false;           // the visitor has panned / zoomed: stop auto-framing
+  let reservedRight = 0;         // screen px kept clear by the open memory bar
+  let children = [];             // ids of the windows the current round brought out
+  let docIds = [];               // the memory nodes among them (one per row)
+
+  /* ============================ the board ============================ */
+
+  function buildBoard(onSend, onRec) {
+    cv = NoirNode.Canvas($('board'), {
+      path: '/romaluo.agent',
+      hint: 'click: open · esc: close · drag: pan · wheel: zoom · F: fit',
+      minZoom: 0.2,
+      maxZoom: 2.5,
+      onSpawn: () => {},                       // double-click on empty canvas: nothing
+      canRemove: api => !MAIN.has(api.id)      // Delete never removes the three main windows
+    });
+
+    // s60-in: free height; clicking it does not open it large (it is the control)
+    const input = NoirNode.Body.input({ placeholder: 'enter input', onSend, onRec });
+    field = input.field;
+    recBtn = input.rec;
+    field.id = 'query';
+    inputApi = cv.addNode({
+      id: IDS.input, title: 's60-in', width: window.innerWidth < 700 ? 320 : 420, body: input,
+      params: [param('mode', 'static'), param('status', 'idle', false, true)]
+    });
+    inputApi.el.classList.add('nn-nofocus');
+
+    // s60-self: portrait image node, the face lives in .portrait
+    const viewer = document.createElement('div');
+    viewer.className = 'nn-viewer';
+    const frame = document.createElement('div');
+    frame.className = 'nn-viewer__frame';
+    const portrait = document.createElement('div');
+    portrait.className = 'portrait';
+    portrait.id = 'portrait';
+    frame.appendChild(portrait);
+    viewer.appendChild(frame);
+    selfApi = cv.addNode({
+      id: IDS.self, title: 's60-self', shape: 'portrait', width: 320, body: viewer,
+      params: [param('name', 'romaluo.digital', true), param('memory', '…', false, true)]
+    });
+    selfApi.el.classList.add('nn-nofocus');
+
+    // s60-out: text node; an answer that does not fit spills into a long text node
+    outBody = NoirNode.Body.output({ placeholder: 'waiting for input…' });
+    outApi = cv.addNode({
+      id: IDS.out, title: LABELS.output(1), shape: 'square', body: outBody, led: 'off',
+      params: [param('artifact', 'answer', true), param('type', 'text / plain', false, true)]
+    });
+
+    // a click on a window that does not open large still closes the one that is open
+    [inputApi, selfApi].forEach(a => a.el.addEventListener('click', () => { if (cv.focused()) cv.blur(); }));
+
+    placeMain();
+    cv.connect(IDS.input + '.status', IDS.self + '.name', { draw: false });
+    cv.connect(IDS.self + '.memory', IDS.out + '.artifact', { draw: false });
+
+    // the visitor takes over the view by panning (empty space) or zooming
+    cv.root.addEventListener('pointerdown', () => { touched = true; });
+    cv.root.addEventListener('wheel', () => { touched = true; }, { passive: true });
+    // the wheel inside the text field scrolls it, never zooms the board
+    field.addEventListener('wheel', ev => ev.stopPropagation(), { passive: true });
+
+    home(true);
+    return portrait;
   }
 
-  /* URL of a memory document itself: used as Markdown baseUrl so relative
-   * images/links inside the doc resolve correctly from any subpath. */
-  function docBaseUrl(entry) {
-    return new URL(entry.file, document.baseURI).href;
+  // s60-in · s60-self · s60-out side by side, vertically centred on the
+  // portrait, with enough run between them for calm single-arc wires
+  function placeMain() {
+    const GAP = 120;
+    const w = id => cv.node(id).el.offsetWidth, h = id => cv.node(id).el.offsetHeight;
+    const sh = h(IDS.self);
+    cv.moveTo(IDS.self, 0, 0, true);
+    cv.moveTo(IDS.input, -(w(IDS.input) + GAP), Math.round((sh - h(IDS.input)) / 2), true);
+    cv.moveTo(IDS.out, w(IDS.self) + GAP, Math.round((sh - h(IDS.out)) / 2), true);
   }
 
-  /* ---- state → UI: SELF LED, INPUT Status, wire flow, running-module rim */
+  // frame the main windows and the memory column (not every picture: the
+  // rows can run long; drag to follow them). The zoom stays where text is
+  // readable (≥ 0.75 on a desktop screen); when that cannot hold everything,
+  // the view centres on s60-out's fan of wires and the rest is a drag away.
+  function home(instant) {
+    frameBoxes(children.map(id => cv.box(id)), docIds.map(id => cv.box(id)), instant, docIds.length ? outPort().y : null);
+  }
+  // pick the most the screen can hold at a readable zoom: the main windows +
+  // every memory window; else the main windows + the memory column; else
+  // s60-out + the memory column (the newest part of the conversation). The
+  // rest is a drag away.
+  function frameBoxes(all, docs, instant, centreY) {
+    all = all.filter(Boolean);
+    docs = docs.filter(Boolean);
+    const small = window.innerWidth < 700;
+    // a phone shows the three main windows whole (pinch to read); memories
+    // come in at a zoom where their text is legible
+    const minZ = small ? (docs.length ? 0.4 : 0.2) : 0.75, pad = small ? 16 : 56;
+    const vw = window.innerWidth - 2 * pad - reservedRight, vh = window.innerHeight - 2 * pad - 24;
+    const union = bs => {
+      const x0 = Math.min(...bs.map(b => b.x)), y0 = Math.min(...bs.map(b => b.y));
+      const x1 = Math.max(...bs.map(b => b.x + b.w)), y1 = Math.max(...bs.map(b => b.y + b.h));
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    };
+    const main = [...MAIN].map(id => cv.box(id));
+    const tiers = [union([...main, ...all]), union([...main, ...docs])];
+    if (docs.length) tiers.push(union([cv.box(IDS.out), ...docs]));
+    const r = tiers.find(t => t.w * minZ <= vw && t.h * minZ <= vh) ||
+              tiers.find(t => t.w * minZ <= vw) || tiers[tiers.length - 1];
+    cv.frame(r, { minZ, maxZ: 1, pad, padR: reservedRight, centreY, instant });
+  }
+
+  // the node currently standing at s60-out: the text node, or the long text
+  // node it spilled into (or its enlarged copy while it is open large)
+  const outNow = () => cv.node(IDS.out) || outApi;
+  // set the same thing on the text node and on whatever stands in for it, so
+  // nothing is stale when the spill swaps them back
+  function onOut(fn) {
+    fn(outApi);
+    const now = outNow();
+    if (now !== outApi) fn(now);
+  }
+
+  // a window open large is closed before its content changes
+  async function unfocus(ids) {
+    const f = cv.focused();
+    if (!f || (ids && !ids.includes(f))) return;
+    cv.blur();
+    await delay(calm ? 30 : 470);
+  }
+
+  /* ============================ state ============================ */
+
+  let signalTimer = null;
+  function signals(st) {
+    clearInterval(signalTimer);
+    signalTimer = null;
+    const from = st === 'thinking' ? IDS.input + '.status' : st === 'speaking' ? IDS.self + '.memory' : null;
+    if (!from || calm) return;
+    cv.pulse(from);
+    signalTimer = setInterval(() => cv.pulse(from), st === 'thinking' ? 1100 : 1500);
+  }
+
+  // LEDs are white or off (no colour): pulse = working, on = live
   function setState(st) {
-    $('self-led').dataset.state = st === 'showing' ? 'idle' : st;
-    $('input-status').textContent = st === 'showing' ? 'idle' : st;
-    if (typeof Canvas !== 'undefined') {
-      Canvas.setFlow('wire-in', st === 'thinking');
-      Canvas.setFlow('wire-out', st === 'speaking');
-    }
-    // ComfyUI-style: the running module's rim brightens
-    const active = { listening: 'node-input', thinking: 'node-self', speaking: 'node-output' }[st] || null;
-    for (const id of ['node-input', 'node-self', 'node-output']) {
-      $(id).classList.toggle('active', id === active);
-    }
+    const s = st === 'showing' ? 'idle' : st;
+    inputApi.setParam('status', s);
+    inputApi.setLed(st === 'listening' ? 'pulse' : 'on');
+    selfApi.setLed(st === 'thinking' ? 'pulse' : 'on');
+    onOut(a => a.setLed(st === 'speaking' ? 'pulse' : (answerText ? 'on' : 'off')));
+    signals(st);
   }
 
-  function setMode(mode) {
-    $('input-mode').textContent = mode;
-  }
+  function setMode(mode) { inputApi.setParam('mode', mode); }
 
   async function lastModified(url) {
     try {
@@ -89,44 +207,59 @@ const UI = (() => {
   }
 
   async function buildSelfMeta() {
-    const meta = $('self-meta');
-    meta.appendChild(metaRow('Name', 'romaluo.digital'));
-    meta.appendChild(metaRow('Memory Updated', await lastModified('content/manifest.json')));
+    selfApi.setParam('memory', await lastModified('content/manifest.json'));
   }
 
-  /* ---- OUTPUT well (long-text window) */
+  /* ============================ s60-out ============================ */
+
+  let answerCount = 0;
+  let answerText = '';
+  let shown = 0;
+  let revealTimer = null;
+
   async function setAnswer(res, opts = {}) {
     stopReveal();
+    await unfocus([IDS.out]);
     answerCount++;
-    $('output-label').textContent = LABELS.output(answerCount);
-    $('node-output').dataset.label = LABELS.output(answerCount);
-    $('output-led').dataset.state = 'idle'; // has content: lit
-
-    const wellText = $('output-text');
-    wellText.innerHTML = '';
     answerText = res.text || '';
-    const p = document.createElement('p');
-    p.className = 'answer';
-    p.textContent = opts.reveal ? '' : answerText;
-    wellText.appendChild(p);
-    answerEl = p;
-
-    const meta = $('output-meta');
-    meta.innerHTML = '';
-    meta.appendChild(metaRow('Artifact', opts.entry ? opts.entry.title : 'answer'));
-    meta.appendChild(metaRow('Type', 'text / plain'));
-
-    if (typeof Canvas !== 'undefined') Canvas.refreshPorts($('node-output'));
-    if (outputExpander) outputExpander.measure();
+    const title = LABELS.output(answerCount);
+    const artifact = opts.entry ? Memory.label(opts.entry).toLowerCase() : 'answer';
+    const label = a => { a.setTitle(title); a.setParam('artifact', artifact); a.setLed('on'); };
+    onOut(label);
+    // measured on the whole answer: it either fits the text node, or the node
+    // turns into a long text node now, before the reveal starts, so nothing
+    // jumps mid-sentence
+    outBody.setText(answerText, false, answerText);
+    onOut(label);
+    const now = outNow();
+    if (now.isLong) now.expand(false);
+    shown = opts.reveal ? 0 : answerText.length;
+    paint();
   }
 
-  /* ---- typewriter reveal: speech-boundary driven (charIndex) with a uniform
-   * fallback pace; the two merge by taking the furthest position.
-   * onEnd → finishReveal shows everything. */
+  // where the answer text is drawn right now
+  function revealEl() {
+    const now = outNow();
+    return now.isLong ? now.body : outBody.well;
+  }
+  let paints = 0;
+  function paint() {
+    const el = revealEl();
+    if (!el) return;
+    el.textContent = answerText.slice(0, shown);
+    // the long text node re-checks its fade and "+" when its box changes; once
+    // it is at its cap the box stops changing, so nudge it now and then
+    const now = outNow();
+    if (now.isLong && (++paints % 8 === 0 || shown >= answerText.length)) {
+      now.el.dispatchEvent(new Event('transitionend'));
+    }
+  }
+
+  /* typewriter reveal: speech-boundary driven (charIndex) with a uniform
+   * fallback pace; the two merge by taking the furthest position. */
   function startReveal(text, estMs) {
     answerText = text;
     stopReveal();
-    if (!answerEl) return;
     const t0 = performance.now();
     revealTimer = setInterval(() => {
       const p = Math.min(1, (performance.now() - t0) / Math.max(1, estMs));
@@ -136,452 +269,267 @@ const UI = (() => {
   }
 
   function revealAnswer(n) {
-    if (!answerEl) return;
-    const next = Math.max(answerEl.textContent.length, Math.min(n, answerText.length));
-    answerEl.textContent = answerText.slice(0, next);
+    const next = Math.max(shown, Math.min(n, answerText.length));
+    if (next === shown) return;
+    shown = next;
+    paint();
   }
 
   function finishReveal() {
     stopReveal();
-    if (answerEl) answerEl.textContent = answerText;
+    if (shown < answerText.length) { shown = answerText.length; paint(); }
   }
 
   function stopReveal() {
     if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
   }
 
-  /* ---- long-text wells: expand / collapse (R5 fit rule, R7 pin-px) */
-  // onOpen runs before every expand, onClosed after every collapse settles
-  function initWellExpand(card, onOpen, onClosed) {
-    const btn = card.querySelector('.node__more');
-    const well = card.querySelector('.well');
-    const text = card.querySelector('.well__text');
-    const label = btn.querySelector('.btn__label');
-    let open = false;
+  /* ============================ memory windows ============================ */
 
-    // only offer expand when the text really overruns its 4:3 well
-    const measure = () => {
-      if (open) return;
-      const fits = text.scrollHeight <= well.clientHeight + 1;
-      if (card.classList.contains('is-fit') !== fits) {
-        card.classList.toggle('is-fit', fits);
+  let spawnGen = 0;
+  let spawnRound = null;
+
+  function mediaUrl(entry, att) {
+    return new URL(att, new URL(entry.file, document.baseURI)).href;
+  }
+  const isImage = att => /\.(jpe?g|png|webp|gif)$/i.test(att);
+
+  // natural aspect of an attachment (≤ 2.5 s; landscape when unknown)
+  function probe(url, image) {
+    return new Promise(resolve => {
+      const done = (w, h) => resolve(w && h ? w / h : 16 / 9);
+      setTimeout(() => done(0, 0), 2500);
+      if (image) {
+        const img = new Image();
+        img.onload = () => done(img.naturalWidth, img.naturalHeight);
+        img.onerror = () => done(0, 0);
+        img.src = url;
+      } else {
+        const v = document.createElement('video');
+        v.preload = 'metadata';
+        v.onloadedmetadata = () => done(v.videoWidth, v.videoHeight);
+        v.onerror = () => done(0, 0);
+        v.src = url;
       }
-    };
-    measure();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
-
-    btn.addEventListener('click', async () => {
-      if (!open && onOpen) await onOpen();
-      // offsetHeight / clientWidth are layout px: unaffected by zoom or lean
-      const from = well.offsetHeight;
-      open = !open;
-      const to = open ? text.scrollHeight : well.clientWidth * 3 / 4;
-      well.style.aspectRatio = 'auto';         // aspect-ratio can't animate: pin px first
-      well.style.height = from + 'px';
-      void well.offsetHeight;
-      well.classList.toggle('is-open', open);
-      btn.classList.toggle('is-open', open);
-      btn.setAttribute('aria-expanded', String(open));
-      label.textContent = open ? 'collapse' : 'expand';
-      well.style.height = to + 'px';
-      if (typeof Canvas !== 'undefined') Canvas.reflow(480); // 420ms + a frame or two
-      // reduced motion has no transition, so no transitionend: settle anyway
-      clearTimeout(settleTimer);
-      if (!open) settleTimer = setTimeout(settle, 520);
     });
-    let settleTimer = null;
-    const settle = () => {
-      clearTimeout(settleTimer);
-      if (open || !well.style.height) return;
-      well.style.aspectRatio = '4 / 3';        // hand the box back to the ratio
-      well.style.height = '';
-      if (onClosed) onClosed();
-      measure();
-    };
-    well.addEventListener('transitionend', e => {
-      if (e.propertyName === 'height') settle();
-    });
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measure).observe(text);
-
-    return { measure, isOpen: () => open, collapse: () => { if (open) btn.click(); } };
   }
 
-  /* ---- child windows: the documents an answer brings out */
-  function buildChild(entry) {
-    const card = document.createElement('section');
-    card.className = 'node node--long child';
-    card.id = 'c-' + entry.id;
-    card.dataset.id = entry.id;
-
-    const head = document.createElement('header');
-    head.className = 'node__head';
-    const label = document.createElement('span');
-    label.className = 'node__label';
-    label.textContent = LABELS.child(entry);
-    const close = document.createElement('button');
-    close.className = 'node__close';
-    close.setAttribute('aria-label', 'dismiss');
-    close.addEventListener('click', ev => { ev.stopPropagation(); dismissChild(card); });
-    head.appendChild(label);
-    head.appendChild(close);
-
-    const body = document.createElement('div');
-    body.className = 'node__body';
-    const well = document.createElement('div');
-    well.className = 'well';
-    const wellText = document.createElement('div');
-    wellText.className = 'well__text';
-    // the card shows the memory's key content (its `answer`); the document
-    // itself only comes in on expand. Collapsed, the key content is back.
-    const showKey = () => {
-      const p = document.createElement('p');
-      p.textContent = entry.answer;
-      wellText.replaceChildren(p);
-    };
-    showKey();
-    well.appendChild(wellText);
-    body.appendChild(well);
-    // short form of the same key content (fitShort decides which one shows)
-    const brief = document.createElement('p');
-    brief.className = 'short__text';
-    brief.textContent = entry.answer;
-    body.appendChild(brief);
-
-    const meta = document.createElement('footer');
-    meta.className = 'node__meta';
-    const rows = document.createElement('div');
-    rows.className = 'meta-rows';
-    rows.appendChild(metaRow('Artifact', entry.title));
-    rows.appendChild(metaRow('Type', 'text / markdown'));
-    meta.appendChild(rows);
-
-    card.appendChild(head);
-    card.appendChild(body);
-    card.appendChild(meta);
-
-    // the full document, rendered once; fitShort decides where it goes
-    card.mediaReady = Memory.fetchDoc(entry).then(md => {
-      card.docHtml = Markdown.render(md, { baseUrl: docBaseUrl(entry) });
-    }, () => {});
-    return card;
-  }
-
-  // the filter between the window kinds, measured on the mounted card:
-  // 1. the whole document fits the short window: it sits on the card, done;
-  // 2. otherwise the card carries the key content (`answer`), in the short
-  //    window when it fits there, else in the long window, and the whole
-  //    document gets its own document window (needsDoc).
-  function fitShort(card) {
-    const brief = card.querySelector('.short__text');
-    if (!card.classList.contains('node--long') || !brief) return;
-    const room = card.querySelector('.well').clientHeight;
-    const fits = () => {
-      card.classList.add('is-measuring');
-      const need = brief.offsetHeight;
-      card.classList.remove('is-measuring');
-      return need <= room;
-    };
-    if (card.docHtml) {
-      brief.innerHTML = card.docHtml;
-      brief.classList.add('short__doc');
-      if (fits()) { card.classList.replace('node--long', 'node--short'); return; }
-      brief.classList.remove('short__doc');
-      brief.textContent = card.querySelector('.well__text').textContent;
-      card.needsDoc = true;
-    }
-    if (fits()) card.classList.replace('node--long', 'node--short');
-  }
-
-  // §doc window: a memory too long for any card gets one window of small,
-  // dense text: the body of the document and nothing else (no title bar,
-  // no date, no heading, no meta rows). With no meta rows its wire meets
-  // the window's edge centre; it leaves with its card.
-  function buildDocWindow(card) {
-    const entry = Memory.byId(card.dataset.id);
-    const win = document.createElement('section');
-    win.className = 'node node--doc child';
-    win.id = 'd-' + entry.id;
-    win.dataset.id = entry.id + '#doc';
-    win.dataset.doc = '1';
-    win.dataset.parent = card.id;
-    win.setAttribute('aria-label', entry.title);
-
-    const body = document.createElement('div');
-    body.className = 'node__body';
-    const text = document.createElement('div');
-    text.className = 'doc__text';
-    text.innerHTML = card.docHtml;
-    text.querySelectorAll('h1, img').forEach(el => el.remove());  // the card names it; pictures have their own windows
-    body.appendChild(text);
-    win.appendChild(body);
-    return win;
-  }
-
-  // one small media window per attachment, spawned right after its parent doc
-  function buildAttachmentChild(entry, att) {
-    const ext = ((att.match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
-    const isImage = ['jpg', 'jpeg', 'png', 'webp'].includes(ext);
-    const dir = entry.file.split('/').slice(0, -1).join('/');
-    const url = new URL(att, new URL(entry.file, document.baseURI)).href;
-
-    const card = document.createElement('section');
-    card.className = 'node node--image child';
-    card.id = 'c-' + entry.id + '#' + att;
-    card.dataset.id = entry.id + '#' + att;
-
-    const head = document.createElement('header');
-    head.className = 'node__head';
-    const label = document.createElement('span');
-    label.className = 'node__label';
-    label.textContent = isImage ? LABELS.attach(entry, att) : LABELS.video(entry, att);
-    const close = document.createElement('button');
-    close.className = 'node__close';
-    close.setAttribute('aria-label', 'dismiss');
-    close.addEventListener('click', ev => { ev.stopPropagation(); dismissChild(card); });
-    head.appendChild(label);
-    head.appendChild(close);
-
-    const body = document.createElement('div');
-    body.className = 'node__body';
+  // image node content for an attachment. A picture far from the frame's
+  // ratio is shown whole (contain on the well) instead of losing its edges.
+  function mediaBody(url, image, alt, ar) {
+    const el = document.createElement('div');
+    el.className = 'nn-viewer';
     const frame = document.createElement('div');
-    frame.className = 'portrait media';
-    // the frame follows the media's natural aspect; mediaReady lets the
-    // spawn layout wait for real heights (resolves on error too)
-    const fitAspect = (w, h) => { if (w && h) frame.style.setProperty('--media-ar', w + ' / ' + h); };
-    if (isImage) {
+    frame.className = 'nn-viewer__frame';
+    el.appendChild(frame);
+    if (image) {
       const img = document.createElement('img');
-      img.alt = entry.title;
+      img.className = 'nn-viewer__img';
+      img.alt = alt;
       img.draggable = false;
-      card.mediaReady = new Promise(resolve => {
-        img.onload = () => { fitAspect(img.naturalWidth, img.naturalHeight); resolve(); };
-        img.onerror = resolve;
-      });
+      img.decoding = 'async';
       img.src = url;
       frame.appendChild(img);
-    } else {
-      const video = document.createElement('video');
-      video.controls = true;
-      video.preload = 'metadata';
-      video.playsInline = true;
-      video.draggable = false;
-      card.mediaReady = new Promise(resolve => {
-        video.onloadedmetadata = () => { fitAspect(video.videoWidth, video.videoHeight); resolve(); };
-        video.onerror = resolve;
-      });
-      video.src = url;
-      frame.appendChild(video);
-    }
-    body.appendChild(frame);
-
-    const meta = document.createElement('footer');
-    meta.className = 'node__meta';
-    const rows = document.createElement('div');
-    rows.className = 'meta-rows';
-    rows.appendChild(metaRow('Artifact', entry.title));
-    rows.appendChild(metaRow('Type', isImage ? 'image / ' + (ext === 'jpg' ? 'jpeg' : ext || 'image') : 'video / ' + (ext || 'mp4')));
-    meta.appendChild(rows);
-
-    card.appendChild(head);
-    card.appendChild(body);
-    card.appendChild(meta);
-    return card;
-  }
-
-  function dismissChild(card) {
-    if (typeof Canvas !== 'undefined') {
-      Canvas.removeLinksTo(card.id);
-      Canvas.removeWindow(card);
-      // keep the chain whole: whatever hung off this card re-wires to its parent
-      const parent = $(card.dataset.parent || '');
-      if (!card.classList.contains('leaving') && parent) {
-        document.querySelectorAll('.child').forEach(c => {
-          if (c.dataset.parent !== card.id || c.classList.contains('leaving')) return;
-          if (c.dataset.doc) { dismissChild(c); return; }   // its document goes with it
-          c.dataset.parent = parent.id;
-          Canvas.addLink(parent.id, c.id);
-        });
-      }
-    }
-    expanders.delete(card);
-    card.remove();
-  }
-
-  const delay = ms => new Promise(r => setTimeout(r, ms));
-
-  // §spawn layout: one chain, never a fan. Cards run left → right in
-  // reading order: OUTPUT → doc → its attachments → next doc → …: and each
-  // card is wired only from the one before it, so every window has exactly
-  // one wire in and one wire out (a proposal leads straight into its image).
-  // The chain is loose on purpose: each round draws fresh gaps and heights
-  // (mostly alternating above/below OUTPUT's midline, sometimes not), so it
-  // reads as cards set down by hand rather than a grid. One card per column,
-  // so no window ever sits in another's wire path.
-  const rnd = (lo, hi) => lo + Math.random() * (hi - lo);
-
-  // origin = OUTPUT's live box (it may have been dragged anywhere), and no
-  // card may land on a window already on the board (INPUT / SELF / OUTPUT,
-  // wherever the visitor left them) or on an earlier card of this chain
-  const GAP = 28;
-  const hits = (a, b) => a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP &&
-                         a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
-
-  function layoutChain(cards) {
-    const out = Canvas.box('node-output');
-    const taken = ['node-input', 'node-self', 'node-output'].map(Canvas.box).filter(Boolean);
-    const midY = out.y + out.h / 2;
-    let x = out.x + out.w;   // right edge of the previous card
-    let dir = Math.random() < 0.5 ? -1 : 1;
-    return cards.map(card => {
-      if (Math.random() < 0.7) dir = -dir;
-      const w = card.offsetWidth, h = card.offsetHeight;
-      const b = { x: x + rnd(45, 170), y: midY + dir * rnd(40, 300) - h * rnd(0.25, 0.75), w, h };
-      // nudge off anything it lands on: try growing offsets, both ways
-      const y0 = b.y;
-      for (let k = 1; k < 40 && taken.some(t => hits(b, t)); k++) {
-        b.y = y0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 60;
-      }
-      while (taken.some(t => hits(b, t))) b.x += 60;   // still blocked: step right
-      taken.push(b);
-      x = b.x + w;
-      return { card, x: b.x, y: b.y, w, h };
-    });
-  }
-
-  // §doc layout: the document windows sit in one band under the chain, or
-  // over it, each starting just right of its card so its wire runs forward.
-  // A window takes whichever band needs the smaller shift right to clear the
-  // windows already placed there (ties go below).
-  const DOC_GAP = 90;
-  // a long document flows into columns like a printed sheet: the window
-  // keeps to about DOC_H tall and grows sideways, one DOC_COL column at a time
-  const DOC_COL = 220, DOC_COL_GAP = 16, DOC_H = 900;
-  function sizeDoc(win) {
-    const text = win.querySelector('.doc__text');
-    const pad = win.offsetWidth - text.clientWidth;
-    win.style.width = (DOC_COL + pad) + 'px';
-    const n = Math.max(1, Math.ceil(text.offsetHeight / DOC_H));
-    if (n === 1) return;
-    win.style.width = (n * DOC_COL + (n - 1) * DOC_COL_GAP + pad) + 'px';
-    text.style.columnCount = n;
-  }
-  function layoutDocs(docs, order) {
-    if (!docs.length) return [];
-    docs.forEach(sizeDoc);
-    const boxes = [...order, ...['node-input', 'node-self', 'node-output'].map(Canvas.box).filter(Boolean)];
-    const top = Math.min(...boxes.map(b => b.y)), bottom = Math.max(...boxes.map(b => b.y + b.h));
-    const bands = { below: [], above: [] };
-    return docs.map(win => {
-      const card = order.find(o => o.card.id === win.dataset.parent);
-      const w = win.offsetWidth, h = win.offsetHeight;
-      const x0 = card.x + card.w + 30;   // wire leaves the card's right edge
-      const slot = band => {
-        const b = { x: x0, y: band === 'below' ? bottom + DOC_GAP : top - DOC_GAP - h, w, h };
-        while (bands[band].some(t => hits(b, t))) b.x += 40;
-        return b;
+      const fit = () => {
+        const fw = frame.clientWidth, fh = frame.clientHeight;
+        if (!fw || !fh) return;
+        img.classList.toggle('is-contain', Math.abs(Math.log(ar / (fw / fh))) > Math.log(1.3));
       };
-      const lo = slot('below'), hi = slot('above');
-      const pick = hi.x < lo.x ? 'above' : 'below';
-      const b = pick === 'above' ? hi : lo;
-      bands[pick].push(b);
-      return { card: win, x: b.x, y: b.y, w, h };
-    });
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(frame);
+    } else {
+      const v = document.createElement('video');
+      v.className = 'nn-nodrag nn-nofocus';   // its controls work; the title and rows drag / open it
+      v.controls = true;
+      v.preload = 'metadata';
+      v.playsInline = true;
+      v.draggable = false;
+      v.src = url;
+      frame.appendChild(v);
+    }
+    return { el, kind: 'image', detail: () => mediaBody(url, image, alt, ar) };
   }
 
-  // §spawn: previous round's windows fade out and leave; then the new cards
-  // appear one by one (~220ms apart) along the chain, each gliding in and
-  // wired to the one before. The camera glides first to OUTPUT + the whole
-  // chain, so no card ever arrives off-screen.
+  function mimeOf(att) {
+    const ext = ((att.match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
+    if (isImage(att)) return 'image / ' + (ext === 'jpg' ? 'jpeg' : ext);
+    return 'video / ' + (ext || 'mp4');
+  }
+
+  // one memory: its document as a long text node + its attachments
+  async function buildGroup(entry) {
+    let text = '';
+    try { text = Markdown.toText(await Memory.fetchDoc(entry)); } catch (e) { /* fall back below */ }
+    if (!text.trim()) text = entry.answer || entry.title;
+    const doc = NoirNode.LongTextNode({ id: 'mem-' + entry.id, title: LABELS.mem(entry.id), text, led: 'on' });
+    const atts = await Promise.all((entry.attachments || []).map(async (att, k) => {
+      const url = mediaUrl(entry, att), image = isImage(att);
+      const ar = await probe(url, image);
+      return NoirNode.Node({
+        id: 'att-' + entry.id + '-' + k,
+        title: LABELS.attach(att),
+        shape: ar >= 1 ? 'landscape' : 'portrait',
+        body: mediaBody(url, image, entry.title, ar),
+        led: 'on',
+        params: [param('file', att.split('/').pop().toLowerCase(), true), param('type', mimeOf(att), false, true)]
+      });
+    }));
+    return { entry, doc, atts };
+  }
+
+  // size and port positions of a window before it goes on the board
+  let staging = null;
+  function measure(api) {
+    if (!staging) {
+      staging = document.createElement('div');
+      staging.style.cssText = 'position:absolute;left:-20000px;top:0;visibility:hidden;pointer-events:none;';
+      document.body.appendChild(staging);
+    }
+    staging.appendChild(api.el);
+    const r = api.el.getBoundingClientRect();
+    const ports = {};
+    for (const k in api.ports) {
+      for (const dir of ['in', 'out']) {
+        const p = api.ports[k][dir];
+        if (!p) continue;
+        const q = p.getBoundingClientRect();
+        ports[dir] = ports[dir] || { key: k, x: q.left + q.width / 2 - r.left, y: q.top + q.height / 2 - r.top };
+      }
+    }
+    const m = { api, w: api.el.offsetWidth, h: api.el.offsetHeight, ports };
+    // a long text node can open ("+") up to 9:16: keep that much room below it
+    m.hMax = m.h;
+    if (api.isLong) {
+      const cap = api.el.style.maxHeight;
+      api.el.style.maxHeight = 'none';
+      m.hMax = Math.min(api.el.offsetHeight, Math.round(m.w * 16 / 9));
+      api.el.style.maxHeight = cap;
+    }
+    api.el.remove();
+    return m;
+  }
+
+  // where s60-out's out port is, in world px
+  function outPort() {
+    const now = outNow(), b = cv.box(IDS.out);
+    const p = now.ports && now.ports.type && now.ports.type.out;
+    if (!p) return { x: b.x + b.w, y: b.y + b.h - 30 };
+    const z = cv.view().z, r = now.el.getBoundingClientRect(), q = p.getBoundingClientRect();
+    return { x: b.x + (q.left + q.width / 2 - r.left) / z, y: b.y + (q.top + q.height / 2 - r.top) / z };
+  }
+
+  /* §layout: one row per memory, to the right of s60-out.
+   * A row is the memory's long text node, then its attachments, all top-
+   * aligned, each wired from the one before. The horizontal run between two
+   * windows is max(GAP_X, 0.4 × the drop between their ports), so every wire
+   * stays one calm arc (the design system's curvature rule). Rows stack with
+   * ROW_GAP between them and the stack is centred on s60-out's out port,
+   * which fans one wire to each memory. */
+  const GAP_X = 110, ROW_GAP = 64, ROOM = 28;
+  function layout(groups) {
+    const rows = groups.map(g => {
+      const doc = measure(g.doc);
+      const items = [{ m: doc, x: 0, y: 0 }];
+      let out = { x: doc.ports.out.x, y: doc.ports.out.y, key: doc.ports.out.key, id: g.doc.id };
+      const links = [];
+      for (const a of g.atts) {
+        const m = measure(a);
+        const run = Math.max(GAP_X, Math.abs(m.ports.in.y - out.y) * 0.4 + 24);
+        const it = { m, x: out.x + run - m.ports.in.x, y: 0 };
+        items.push(it);
+        links.push({ from: out.id + '.' + out.key, to: a.id + '.' + m.ports.in.key });
+        out = { x: it.x + m.ports.out.x, y: it.y + m.ports.out.y, key: m.ports.out.key, id: a.id };
+      }
+      const top = Math.min(...items.map(i => i.y)), bottom = Math.max(...items.map(i => i.y + i.m.hMax));
+      return { g, doc, items, links, top, bottom };
+    });
+
+    // stack the rows, then centre the memory in-ports on s60-out's out port
+    let cursor = 0;
+    rows.forEach(r => { r.dy = cursor - r.top; cursor += (r.bottom - r.top) + ROW_GAP; });
+    const op = outPort();
+    const ins = rows.map(r => r.dy + r.doc.ports.in.y);
+    const shift = op.y - (Math.min(...ins) + Math.max(...ins)) / 2;
+    const drop = Math.max(...ins.map(y => Math.abs(y + shift - op.y)));
+    let colX = op.x + Math.max(140, drop * 0.4 + 40) - rows[0].doc.ports.in.x;
+
+    const place = () => rows.flatMap(r => r.items.map(i => ({
+      api: i.m.api, x: colX + i.x, y: shift + r.dy + i.y, w: i.m.w, h: i.m.h
+    })));
+    // never land on a window already on the board (the visitor may have moved them)
+    const others = [...MAIN].map(id => cv.box(id)).filter(Boolean);
+    const hits = (a, b) => a.x < b.x + b.w + ROOM && b.x < a.x + a.w + ROOM && a.y < b.y + b.h + ROOM && b.y < a.y + a.h + ROOM;
+    let placed = place();
+    for (let k = 0; k < 60 && placed.some(p => others.some(o => hits(p, o))); k++) { colX += 60; placed = place(); }
+
+    return { rows, placed };
+  }
+
+  // §spawn: last round's windows fade out; the camera glides to s60-out and
+  // the memory column; then the windows arrive one by one, each gliding up
+  // into place while its wire draws in.
   async function spawnChildren(entries, round) {
     const myGen = ++spawnGen;
     spawnRound = round;
     const alive = () => myGen === spawnGen && (round === undefined || round === spawnRound);
 
-    // every child on the board: attachment windows have no expander, so
-    // collecting from `expanders` alone left them (and their wires) behind
-    const old = [...document.querySelectorAll('#canvas > .child')];
-    if (old.length) {
-      for (const card of old) card.classList.add('leaving');
-      await delay(120);
-      for (const card of old) dismissChild(card);
-    }
+    await unfocus(children);
     if (!alive()) return;
-
-    const all = entries.flatMap(entry => [
-      buildChild(entry),
-      ...(entry.attachments || []).map(att => buildAttachmentChild(entry, att))
-    ]);
-    all.forEach((card, i) => { card.dataset.parent = i ? all[i - 1].id : 'node-output'; });
-
-    // mount every card invisibly first: the layout needs real heights
-    for (const card of all) {
-      card.classList.add('entering');
-      $('canvas').appendChild(card);
+    if (children.length) {
+      children.forEach(id => cv.removeNode(id));
+      children = [];
+      docIds = [];
+      await delay(180);
+      if (!alive()) return;
     }
-    // attachment frames size themselves from their media: wait (briefly) so
-    // the layout sees final heights and cards can't grow into each other
-    const media = all.map(c => c.mediaReady).filter(Boolean);
-    if (media.length) await Promise.race([Promise.all(media), delay(2500)]);
-    if (!alive()) { all.forEach(c => { expanders.delete(c); c.remove(); }); return; }
-    all.forEach(fitShort);
-    const order = layoutChain(all);
-    // documents too long for any card: one tall window each, set in a band
-    // below or above the chain so the middle row stays clear
-    const docs = all.filter(c => c.needsDoc).map(buildDocWindow);
-    for (const win of docs) {
-      win.classList.add('entering');
-      $('canvas').appendChild(win);
-    }
-    const docOrder = layoutDocs(docs, order);
-    // glide the camera before the cards arrive: the whole board while the
-    // visitor hasn't taken over the view, else OUTPUT + the new chain
-    const keep = Canvas.touched ? ['node-output'] : ['node-input', 'node-self', 'node-output'];
-    Canvas.frameRects([...keep.map(Canvas.box), ...order, ...docOrder], true);
+    if (!entries || !entries.length) return;
 
-    let last = null;
-    const spawnOne = ({ card, x, y }) => {
-      card.dataset.x = x;
-      card.dataset.y = y;
-      Canvas.register(card, card.classList.contains('node--image') ? 'image' : 'text', { enter: true });
-      Canvas.addLink(card.dataset.parent, card.id);
-      requestAnimationFrame(() => card.classList.remove('entering'));
-      last = card;
+    const groups = await Promise.all(entries.map(buildGroup));
+    if (!alive()) return;
+    const { rows, placed } = layout(groups);
+    const pos = new Map(placed.map(p => [p.api.id, p]));
+
+    // frame s60-out + the memory column (+ the main windows until the
+    // visitor takes over the view)
+    frameBoxes(placed, rows.map(r => pos.get(r.g.doc.id)), false, outPort().y);
+
+    const spawn = (api, from) => {
+      const p = pos.get(api.id);
+      cv.addNode(api, { x: p.x, y: p.y + (calm ? 0 : 24) });
+      cv.moveTo(api.id, p.x, p.y);
+      children.push(api.id);
+      if (from) cv.connect(from, api.id + '.' + (api.isLong ? 'text' : 'file'));
     };
-    // spawn in chain order: a card's parent is always already on the board
-    for (const p of order) {
-      if (!alive()) break;
-      if (last) await delay(220);
-      if (!alive()) break;
-      spawnOne(p);
-    }
-    for (const p of docOrder) {
-      if (!alive()) break;
-      await delay(160);
-      if (!alive()) break;
-      spawnOne(p);
-    }
-    // a cancelled round leaves unregistered, invisible cards behind: drop them
-    for (const card of [...all, ...docs]) {
-      if (!card.dataset.kind) { expanders.delete(card); card.remove(); }
+    let first = true;
+    for (const r of rows) {
+      if (!alive()) return;
+      if (!first) await delay(200);
+      first = false;
+      if (!alive()) return;
+      spawn(r.g.doc, IDS.out + '.type');
+      docIds.push(r.g.doc.id);
+      for (let i = 0; i < r.g.atts.length; i++) {
+        await delay(140);
+        if (!alive()) return;
+        spawn(r.g.atts[i], r.links[i].from);
+      }
     }
   }
 
-  // Esc: cards already out stay; expanded wells fold back, staggered top → bottom
+  // Esc: windows already out stay; opened ("+") long text nodes fold back
   function collapseChildren() {
-    let i = 0;
-    for (const [card, expander] of expanders) {
-      if (!card.parentNode || !expander.isOpen()) continue;
-      setTimeout(() => expander.collapse(), Math.min(i, 3) * 40);
-      i++;
-    }
-    if (outputExpander && outputExpander.isOpen()) outputExpander.collapse();
-    if (typeof Canvas !== 'undefined') Canvas.fit(true);
+    [...children, IDS.out].forEach((id, i) => {
+      const n = cv.node(id);
+      if (n && n.isLong && n.el.classList.contains('is-expanded')) {
+        setTimeout(() => n.expand(false), Math.min(i, 4) * 40);
+      }
+    });
   }
 
-  /* ---- memory bar: the dot opens a column of one-word buttons on the
-   * right edge. Groups come from the manifest, so a new week appears on its
-   * own: each "week N" section is one button (in week order), other
-   * sections one button each, and "meta" splits into its memories (about,
-   * ai disclosure, self: labelled by their own short label). */
+  /* ============================ memory bar ============================ */
+  /* The dot opens a column of one-word pills on the right edge. Groups come
+   * from the manifest, so a new week appears on its own: each "week N"
+   * section is one pill (in week order), other sections one pill each, and
+   * "meta" splits into its memories (about, ai disclosure, self). */
   function memoryGroups() {
     const bySection = new Map();
     for (const e of Memory.entries) {
@@ -603,19 +551,18 @@ const UI = (() => {
     const bar = $('memory-bar');
     bar.innerHTML = '';
     memoryGroups().forEach((g, i) => {
-      const b = document.createElement('button');
-      b.className = 'btn';
-      b.type = 'button';
-      b.style.setProperty('--i', i);   // stagger the entrance
-      b.innerHTML = '<span class="btn__dot"></span><span class="btn__label"></span>';
-      b.querySelector('.btn__label').textContent = g.label;
-      b.addEventListener('click', () => {
-        const linked = g.entries.find(e => e.link);   // e.g. week 4 opens its own page
-        if (linked) { location.href = new URL(linked.link, document.baseURI).href; return; }
-        bar.querySelectorAll('.btn.is-open').forEach(o => o.classList.remove('is-open'));
-        b.classList.add('is-open');
-        Agent.showEntries(g.entries, g.label);
+      const b = NoirNode.Button({
+        label: g.label,
+        onClick: () => {
+          const linked = g.entries.find(e => e.link);   // e.g. week 4 opens its own page
+          if (linked) { location.href = new URL(linked.link, document.baseURI).href; return; }
+          bar.querySelectorAll('.nn-btn').forEach(o => o.setLed('off'));
+          b.setLed('on');
+          Agent.showEntries(g.entries, g.label);
+        }
       });
+      b.style.setProperty('--i', i);
+      b.tabIndex = -1;
       bar.appendChild(b);
     });
     barBuilt = true;
@@ -627,13 +574,14 @@ const UI = (() => {
     open = open === undefined ? !bar.classList.contains('is-open') : open;
     bar.classList.toggle('is-open', open);
     bar.setAttribute('aria-hidden', String(!open));
+    bar.querySelectorAll('.nn-btn').forEach(b => { b.tabIndex = open ? 0 : -1; });
     $('index-dot').classList.toggle('is-open', open);
-    // while open, camera framing keeps cards out from under the bar
-    const r = bar.getBoundingClientRect();
-    Canvas.reserveRight(open ? window.innerWidth - r.left + 16 : 0);
+    $('index-dot').setAttribute('aria-expanded', String(open));
+    // while open, camera framing keeps windows out from under the bar
+    reservedRight = open ? Math.ceil(bar.getBoundingClientRect().width) + 32 : 0;
   }
 
-  /* ---- index overlay (the full grid; typed as /index) */
+  /* ============================ index sheet (/index) ============================ */
   function showIndex() {
     buildIndex();
     const o = $('index-overlay');
@@ -653,75 +601,93 @@ const UI = (() => {
     const grid = $('index-grid');
     grid.innerHTML = '';
     Memory.entries.forEach((e, i) => {
-      const card = document.createElement('section');
-      card.className = 'node index-card';
-      card.style.setProperty('--i', i);   // stagger the entrance
-
-      const head = document.createElement('header');
-      head.className = 'node__head';
-      const label = document.createElement('span');
-      label.className = 'node__label';
-      label.textContent = LABELS.mem(e.id);
-      head.appendChild(label);
-
-      const body = document.createElement('div');
-      body.className = 'node__body';
-      body.textContent = e.section; // fallback: section letters as placeholder
+      const viewer = document.createElement('div');
+      viewer.className = 'nn-viewer';
+      const frame = document.createElement('div');
+      frame.className = 'nn-viewer__frame';
+      const empty = document.createElement('div');
+      empty.className = 'index-card__empty t-param';
+      empty.textContent = e.section;
+      frame.appendChild(empty);
+      viewer.appendChild(frame);
       // thumbnail: the doc's first inline image, else its first image attachment
-      const attImg = (e.attachments || []).find(a => /\.(jpe?g|png|webp)$/i.test(a));
-      Memory.firstImage(e).then(url => url ||
-        (attImg ? new URL(attImg, new URL(e.file, document.baseURI)).href : null)).then(url => {
+      const attImg = (e.attachments || []).find(isImage);
+      Memory.firstImage(e).then(url => url || (attImg ? mediaUrl(e, attImg) : null)).then(url => {
         if (!url) return;
-        body.textContent = '';
-        body.classList.add('has-image');
         const img = document.createElement('img');
+        img.className = 'nn-viewer__img';
         img.src = url;
         img.alt = e.title;
         img.draggable = false;
-        body.appendChild(img);
+        frame.replaceChildren(img);
       });
 
-      const meta = document.createElement('footer');
-      meta.className = 'node__meta';
-      const rows = document.createElement('div');
-      rows.className = 'meta-rows';
-      rows.appendChild(metaRow('Title', e.title));
-      rows.appendChild(metaRow('Section', e.section));
-      meta.appendChild(rows);
-
-      const more = document.createElement('span');
-      more.className = 'index-card__more';
-      more.textContent = 'open';
-
-      card.appendChild(head);
-      card.appendChild(body);
-      card.appendChild(meta);
-      card.appendChild(more);
-      card.addEventListener('click', ev => {
+      const card = NoirNode.Node({
+        static: true, title: LABELS.mem(e.id), body: viewer,
+        params: [param('title', e.title.toLowerCase()), param('section', e.section)]
+      });
+      card.el.style.setProperty('--i', i);
+      card.el.tabIndex = 0;
+      card.el.setAttribute('role', 'button');
+      const open = ev => {
         ev.preventDefault();
         if (e.link) { location.href = new URL(e.link, document.baseURI).href; return; }
         hideIndex();
         Agent.showEntry(e);
-      });
-      grid.appendChild(card);
+      };
+      card.el.addEventListener('click', open);
+      card.el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') open(ev); });
+      grid.appendChild(card.el);
     });
   }
 
-  function initOutput() {
-    outputExpander = initWellExpand($('node-output'));
+  /* ============================ rec button ============================ */
+  function recOff() {
+    if (!recBtn) return;
+    recBtn.setAttribute('aria-pressed', 'false');
+    recBtn.setLed('off');
   }
 
   return {
-    setState, setMode, buildSelfMeta,
+    buildBoard, setState, setMode, buildSelfMeta,
     setAnswer, startReveal, revealAnswer, finishReveal,
     spawnChildren, cancelSpawn: () => { spawnGen++; spawnRound = null; },
     collapseChildren,
-    showIndex, hideIndex, initOutput, toggleBar
+    showIndex, hideIndex, toggleBar,
+    home: () => { touched = false; home(false); },
+    get touched() { return touched; },
+    zoomBy: f => { touched = true; cv.zoomBy(f); },
+    get field() { return field; },
+    get recButton() { return recBtn; },
+    recOff
   };
 })();
 
 window.addEventListener('DOMContentLoaded', async () => {
-  const portrait = document.getElementById('portrait');
+  let listening = null;   // the speech recognizer while REC is on
+  const send = () => {
+    const input = UI.field;
+    const q = input.value;
+    input.value = '';
+    Agent.handle(q);
+  };
+  const rec = on => {
+    if (!on) { if (listening) listening.stop(); return; }
+    Agent.setState('listening');
+    listening = Voice.listen({
+      onResult: text => { UI.field.value = text; },
+      onEnd: () => {
+        listening = null;
+        UI.recOff();
+        Agent.setState('idle');
+        if (UI.field.value.trim()) send();
+      }
+    });
+    if (!listening) { UI.recOff(); Agent.setState('idle'); }
+  };
+
+  const portrait = UI.buildBoard(send, rec);
+
   if (typeof FaceVideo !== 'undefined' && await FaceVideo.available()) {
     Face = FaceVideo; // swap point: video loops replace the procedural face
     console.info('face renderer: video loops');
@@ -730,46 +696,28 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
   Face.init(portrait);
 
-  const outputText = document.getElementById('output-text');
   try {
     await Memory.load();
   } catch (err) {
     console.error(err);
-    outputText.innerHTML = '<p class="placeholder">my memory failed to load. Serve this folder over http (see README)</p>';
+    await UI.setAnswer({ text: 'my memory failed to load. serve this folder over http (see README)' });
     return;
   }
 
   if (ApiBrain.enabled) console.info('live brain mode: api (deepseek via /api/chat, recall via /api/recall)');
-
   UI.setMode(ApiBrain.enabled ? 'live' : 'static');
-  await UI.buildSelfMeta();   // both meta rows must exist before ports are made
+  UI.setState('idle');
+  UI.buildSelfMeta();
 
-  // the board: register the three windows and wire them INPUT → SELF → OUTPUT
-  Canvas.init();
-  Canvas.register(document.getElementById('node-input'), 'text');
-  Canvas.register(document.getElementById('node-self'), 'image');
-  Canvas.register(document.getElementById('node-output'), 'text');
-  Canvas.addLink('node-input', 'node-self', 'wire-in');
-  Canvas.addLink('node-self', 'node-output', 'wire-out');
-  UI.initOutput();
-  Canvas.fitAll(false);
+  const input = UI.field;
+  if (!Voice.sttSupported) UI.recButton.style.display = 'none';
 
-  const input = document.getElementById('query');
-
-  // wheel inside the textarea scrolls it, never zooms the board
-  input.addEventListener('wheel', ev => ev.stopPropagation(), { passive: true });
-
-  // small screens: textarea shrinks to 2 rows
+  // small screens: the field shrinks to 2 rows
   const mqMobile = window.matchMedia('(max-width: 699px)');
   const applyRows = () => { input.rows = mqMobile.matches ? 2 : 4; };
   mqMobile.addEventListener('change', applyRows);
   applyRows();
 
-  const send = () => {
-    const q = input.value;
-    input.value = '';
-    Agent.handle(q);
-  };
   input.addEventListener('keydown', ev => {
     if (ev.key === 'Enter' && !ev.shiftKey) {
       if (ev.isComposing || ev.keyCode === 229) return; // IME: Enter picks a candidate, don't send
@@ -777,14 +725,20 @@ window.addEventListener('DOMContentLoaded', async () => {
       send();
     }
   });
-  document.getElementById('send-btn').addEventListener('click', send);
 
-  // global keys: Esc closes overlays & stops speech; "/" focuses the input;
-  // Ctrl/Cmd+A is swallowed outside the textarea so nothing gets selected
+  // global keys: Esc closes overlays, stops speech, folds opened windows (the
+  // board closes a window open large on its own); "/" focuses the input;
+  // Cmd/Ctrl = - 0 zoom in / out / home; Ctrl/Cmd+A is kept to text fields
   window.addEventListener('keydown', ev => {
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'a' &&
-        !/^(TEXTAREA|INPUT)$/.test(ev.target.tagName)) {
+    const typing = /^(TEXTAREA|INPUT)$/.test(ev.target.tagName);
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'a' && !typing) {
       ev.preventDefault();
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey) {
+      if (ev.key === '=' || ev.key === '+') { ev.preventDefault(); UI.zoomBy(1.25); }
+      else if (ev.key === '-') { ev.preventDefault(); UI.zoomBy(0.8); }
+      else if (ev.key === '0') { ev.preventDefault(); UI.home(); }
       return;
     }
     if (ev.key === 'Escape') {
@@ -793,34 +747,22 @@ window.addEventListener('DOMContentLoaded', async () => {
       Agent.cancel();
       return;
     }
-    if (ev.key === '/' && !ev.metaKey && !ev.ctrlKey &&
-        !/^(TEXTAREA|INPUT)$/.test(ev.target.tagName)) {
+    if (ev.key === '/' && !typing) {
       ev.preventDefault();
       input.focus();
     }
   });
 
-  const micBtn = document.getElementById('mic-btn');
-  if (!Voice.sttSupported) {
-    micBtn.style.display = 'none';
-  } else {
-    micBtn.addEventListener('click', () => {
-      micBtn.classList.add('listening');
-      Agent.setState('listening');
-      Voice.listen({
-        onResult: text => { input.value = text; },
-        onEnd: () => {
-          micBtn.classList.remove('listening');
-          Agent.setState('idle');
-          if (input.value.trim()) send();
-        }
-      });
-    });
-  }
+  // the view follows the window size until the visitor takes it over
+  let rz = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(rz);
+    rz = setTimeout(() => { if (!UI.touched) UI.home(); }, 150);
+  });
 
   // the dot toggles the memory bar (the full grid stays on /index)
   document.getElementById('index-dot').addEventListener('click', () => UI.toggleBar());
   document.getElementById('index-overlay').addEventListener('click', ev => {
-    if (!ev.target.closest('.node')) UI.hideIndex();
+    if (!ev.target.closest('.nn-node')) UI.hideIndex();
   });
 });

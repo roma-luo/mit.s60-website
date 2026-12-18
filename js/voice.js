@@ -6,7 +6,7 @@
  *     onBoundary reports the cumulative char index across chunks (for the
  *     typewriter reveal). A watchdog forces onEnd when the browser never
  *     fires it (Safari / Chrome after cancel() or before voices load) (B2).
- *   Voice.listen({ onResult(text), onEnd() }) → bool supported
+ *   Voice.listen({ onResult(text), onEnd() }) → recognizer (call .stop()) | false
  *   Voice.stop()
  */
 const Voice = (() => {
@@ -143,11 +143,13 @@ const Voice = (() => {
     rec.lang = 'en-US';
     rec.interimResults = false;
     rec.maxAlternatives = 1;
+    let ended = false;   // onerror is followed by onend: report the end once
+    const end = () => { if (ended) return; ended = true; if (onEnd) onEnd(); };
     rec.onresult = e => { if (onResult) onResult(e.results[0][0].transcript); };
-    rec.onerror = () => { if (onEnd) onEnd(); };
-    rec.onend = () => { if (onEnd) onEnd(); };
+    rec.onerror = end;
+    rec.onend = end;
     rec.start();
-    return true;
+    return rec;          // truthy; rec.stop() ends listening early
   }
 
   return { speak, stop, listen, sttSupported: !!SR };
